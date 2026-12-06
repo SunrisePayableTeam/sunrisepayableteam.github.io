@@ -1199,6 +1199,12 @@ function initPortal() {
     'تعذّر عرض الكشف. يُرجى المحاولة مرة أخرى.': 'The statement could not be shown. Please try again.',
     'يُرجى عرض الكشف أولًا.': 'Please show the statement first.',
     'تعذّر تجهيز الطباعة. يُرجى المحاولة مرة أخرى.': 'Printing could not be prepared. Please try again.',
+    'عرض كل الكشوف': 'Show all statements',
+    'تنزيل PDF': 'Download PDF',
+    'جارٍ تحميل الكشوف...': 'Loading statements...',
+    'جارٍ تجهيز ملف PDF...': 'Preparing the PDF...',
+    'تعذّر تجهيز ملف PDF. يُرجى المحاولة مرة أخرى.': 'The PDF could not be prepared. Please try again.',
+    'تعذّر تحميل بعض الكشوف. يُرجى المحاولة مرة أخرى.': 'Some statements could not be loaded. Please try again.',
     'الرئيسية': 'Home',
     'تتبع الشيكات (قريبًا)': 'Cheque tracking (soon)',
     'يُرجى اختيار الخدمة المطلوبة': 'Please choose a service',
@@ -1437,6 +1443,360 @@ function printDocs(nodes) {
 }
 
 initPortal();
+/* ---------- STATEMENT PAGES v1: A4 pages, company stamp on every page, print all, PDF download (image pages, not editable).
+   Works on any element that receives STMV statement documents (.stm-doc): call STMP.mount(view, getStamp). ---------- */
+var STMP = (function () {
+  var PW = 718, PH = 1047, FOOT = 132;              // A4 printable area at 96 dpi (190 x 277 mm); bottom band = stamp + page no.
+  var LIB_PDF = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
+  var LIB_IMG = 'https://cdnjs.cloudflare.com/ajax/libs/html-to-image/1.11.11/html-to-image.min.js';
+  var FONT_CSS = 'https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap';
+  var CSS = [
+    '.stm-mount > .stm-doc{display:none}',
+    '.stm-sheets{display:flex;flex-direction:column;align-items:center;gap:18px;padding:4px 0 12px}',
+    '.stm-sheet{background:#fff;padding:38px;box-shadow:0 2px 14px rgba(13,16,24,.14);flex:none;width:794px;height:1123px;box-sizing:border-box}',
+    '.stm-page{position:relative;width:718px;height:1047px;overflow:hidden;background:#fff;color:#0D1018;font-family:"IBM Plex Sans Arabic",Tahoma,Arial,sans-serif;direction:rtl;text-align:right}',
+    '.stm-page .stm-doc{border:0 !important;border-radius:0 !important;padding:0 !important;background:#fff !important;margin:0 !important}',
+    '.stm-page .stm-tw{overflow:visible}',
+    '.stm-page .stm-t{font-size:11px}.stm-page .stm-t .ds{min-width:0}',
+    '.stm-page .stm-t tr.tt td{border-top:2px solid #0D1018 !important}',
+    '.stm-cont{display:flex;justify-content:space-between;gap:10px;border-bottom:2px solid #0D1018;padding-bottom:8px;margin-bottom:10px;font-size:12px;color:#4E5667}',
+    '.stm-cont b{color:#0D1018;font-weight:600;font-size:13px}.stm-cont bdi{direction:ltr}',
+    '.stm-pf{position:absolute;left:0;right:0;bottom:0;height:' + FOOT + 'px;display:flex;justify-content:space-between;align-items:flex-end;border-top:1px solid #E2E5EA;font-size:11px;color:#4E5667}',
+    '.stm-pf .pg{padding-bottom:6px;line-height:1.7}',
+    '.stm-pf img{height:118px;width:auto;mix-blend-mode:multiply;display:block}',
+    '@media print{.stm-sheets{display:block;padding:0}.stm-sheet{box-shadow:none;padding:0;width:auto;height:auto;break-after:page;page-break-after:always}',
+    '  .stm-sheet:last-child{break-after:auto;page-break-after:auto}.stm-page .stm-t th,.stm-page .stm-sum .end,.stm-page tr.op td,.stm-page tr.tt td{-webkit-print-color-adjust:exact;print-color-adjust:exact}}'
+  ].join('\n');
+
+  function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined && txt !== null) e.textContent = txt; return e; }
+  function ensureCss() {
+    if (document.getElementById('stmpCss')) return;
+    var s = el('style'); s.id = 'stmpCss'; s.textContent = CSS; document.head.appendChild(s);
+  }
+  function txt(root, sel) { var n = root.querySelector(sel); return n ? n.textContent.trim() : ''; }
+
+  /* ---- stamp: low resolution + supplier code and date written over it -> one picture (same idea as the notice) ---- */
+  var baked = {};
+  function bake(src, lines) {
+    var key = src.length + '|' + src.slice(-40) + '|' + lines.join('|');
+    if (baked[key]) return baked[key];
+    baked[key] = new Promise(function (ok, bad) {
+      var s = new Image();
+      s.onload = function () {
+        try {
+          var W = Math.min(s.naturalWidth, 320), H = Math.round(s.naturalHeight * W / s.naturalWidth);
+          if (!(W > 0 && H > 0)) throw new Error('stamp image has no size');
+          var c = document.createElement('canvas'); c.width = W; c.height = H;
+          var g = c.getContext('2d');
+          g.drawImage(s, 0, 0, W, H);
+          var fs = Math.max(9, Math.round(W / 15)), step = fs * 1.35, y0 = -((lines.length - 1) * step) / 2;
+          g.save(); g.translate(W * 0.52, H * 0.45); g.rotate(-0.22);
+          g.font = 'bold ' + fs + 'px Tahoma, Arial, sans-serif'; g.direction = 'rtl'; g.textAlign = 'center'; g.textBaseline = 'middle';
+          g.lineJoin = 'round'; g.lineWidth = Math.max(2, fs / 5);
+          g.strokeStyle = 'rgba(255,255,255,0.9)'; g.fillStyle = 'rgba(40,72,118,0.85)';
+          lines.forEach(function (t, i) { g.strokeText(String(t), 0, y0 + i * step); g.fillText(String(t), 0, y0 + i * step); });
+          g.restore();
+          ok(c.toDataURL('image/png'));
+        } catch (e) { bad(e); }
+      };
+      s.onerror = function () { bad(new Error('stamp image failed to load')); };
+      s.src = src;
+    });
+    baked[key].catch(function () { delete baked[key]; });
+    return baked[key];
+  }
+  function today() { var d = new Date(); return ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2) + '/' + d.getFullYear(); }
+
+  /* ---- one statement document -> A4 sheets. Built off-screen so every height is real. ---- */
+  function paginate(doc, stampUrl) {
+    var hd = doc.querySelector('.stm-hd'), sum = doc.querySelector('.stm-sum'), tbl = doc.querySelector('.stm-t'), ft = doc.querySelector('.stm-ft');
+    if (!hd || !tbl || !tbl.tHead || !tbl.tBodies[0]) throw new Error('STMP.paginate: statement parts missing');
+    var name = txt(doc, '.stm-who b'), code = txt(doc, '.stm-who bdi'), title = txt(doc, '.stm-hd h2'), sub = txt(doc, '.stm-hd .p');
+    var rows = [].slice.call(tbl.tBodies[0].rows);
+    var limit = PH - FOOT - 10;
+    var stage = el('div', 'stm-sheets'); stage.setAttribute('style', 'position:absolute;left:-20000px;top:0;visibility:hidden'); stage.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(stage);
+    var pages = [];
+    try {
+      var newPage = function (first) {
+        var sh = el('div', 'stm-sheet'), pg = el('div', 'stm-page'), d = el('div', 'stm-doc');
+        pg.appendChild(d); sh.appendChild(pg); stage.appendChild(sh);
+        if (first) { d.appendChild(hd.cloneNode(true)); if (sum) d.appendChild(sum.cloneNode(true)); }
+        else {
+          var c = el('div', 'stm-cont'), a = el('div'), b = el('div');
+          a.appendChild(el('b', '', title + ' (تابع)')); a.appendChild(document.createTextNode(' — ' + sub));
+          b.appendChild(document.createTextNode(name + ' — ')); b.appendChild(el('bdi', '', code));
+          c.appendChild(a); c.appendChild(b); d.appendChild(c);
+        }
+        var tw = el('div', 'stm-tw'), t = el('table', tbl.className), tb = el('tbody');
+        t.appendChild(tbl.tHead.cloneNode(true)); t.appendChild(tb); tw.appendChild(t); d.appendChild(tw);
+        var p = { sheet: sh, page: pg, doc: d, tbody: tb, rows: 0 };
+        pages.push(p); return p;
+      };
+      var cur = newPage(true);
+      rows.forEach(function (r) {
+        var n = r.cloneNode(true); cur.tbody.appendChild(n);
+        if (cur.doc.offsetHeight > limit && cur.rows > 0) { cur.tbody.removeChild(n); cur = newPage(false); cur.tbody.appendChild(n); }
+        cur.rows++;
+      });
+      if (ft) {
+        var f = ft.cloneNode(true); cur.doc.appendChild(f);
+        if (cur.doc.offsetHeight > limit) { cur.doc.removeChild(f); cur = newPage(false); cur.doc.removeChild(cur.doc.lastChild); cur.doc.appendChild(f); }
+      }
+      pages.forEach(function (p, i) {
+        var pf = el('div', 'stm-pf'), info = el('div', 'pg');
+        info.appendChild(el('div', '', 'صفحة ' + (i + 1) + ' من ' + pages.length));
+        var c = el('div', '', 'كود المورد: '); c.appendChild(el('bdi', '', code)); info.appendChild(c);
+        pf.appendChild(info);
+        if (stampUrl) { var im = el('img'); im.alt = 'ختم الشركة'; im.src = stampUrl; pf.appendChild(im); }
+        p.page.appendChild(pf);
+      });
+    } finally {
+      document.body.removeChild(stage);
+    }
+    return pages.map(function (p) { return p.sheet; });
+  }
+
+  /** Loads the statement font before measuring, so the page breaks match what is printed. Never blocks: falls back after 4 s. */
+  function fontsReady() {
+    if (!document.fonts || !document.fonts.load) return Promise.resolve();
+    var all = Promise.all(['400', '500', '600'].map(function (w) { return document.fonts.load(w + ' 12px "IBM Plex Sans Arabic"', 'كشف حساب 0123'); }));
+    var late = new Promise(function (ok) { setTimeout(ok, 4000); });
+    return Promise.race([all, late]).catch(function (e) { console.warn('STMP: font not loaded (' + e + '), using the fallback font'); });
+  }
+
+  /* ---- watch an element: every .stm-doc put in it becomes A4 sheets (with the stamp) ---- */
+  function mount(view, getStamp) {
+    ensureCss();
+    view.classList.add('stm-mount');
+    var busy = false, again = false;
+    function run() {
+      if (busy) { again = true; return; }
+      var raw = [].slice.call(view.children).filter(function (n) { return n.classList && n.classList.contains('stm-doc'); });
+      if (!raw.length) return;
+      busy = true;
+      var code = txt(raw[0], '.stm-who bdi');
+      Promise.resolve(getStamp ? getStamp() : '')
+        .then(function (src) { return src ? bake(src, [code, today()]) : ''; })
+        .catch(function (e) { console.error('STMP stamp: ' + e.message + ' - pages shown without the stamp'); return ''; })
+        .then(function (stamp) { return fontsReady().then(function () { return stamp; }); })
+        .then(function (stamp) {
+          var box = view.querySelector(':scope > .stm-sheets');
+          if (!box) { box = el('div', 'stm-sheets'); box.setAttribute('data-noi18n', ''); view.insertBefore(box, raw[0]); }
+          raw.forEach(function (d) {
+            if (d.parentNode !== view) return;                                    // cleared meanwhile
+            try { paginate(d, stamp).forEach(function (s) { box.appendChild(s); }); }
+            catch (e) { console.error('STMP paginate: ' + e.message); box.appendChild(d.cloneNode(true)); }
+            view.removeChild(d);
+          });
+          fit(view);
+        })
+        .catch(function (e) { console.error('STMP mount: ' + e.message); })
+        .then(function () { busy = false; if (again) { again = false; run(); } });
+    }
+    new MutationObserver(function () { setTimeout(run, 0); }).observe(view, { childList: true });
+    window.addEventListener('resize', function () { fit(view); });
+  }
+
+  /** Screen only: shrink the sheets to the width available (phones). Print and PDF always use full size. */
+  function fit(view) {
+    var box = view.querySelector(':scope > .stm-sheets'); if (!box) return;
+    box.style.zoom = '';
+    var w = view.clientWidth; if (!w) return;
+    var z = Math.min(1, (w - 4) / 794);
+    if (z < 1) box.style.zoom = String(Math.round(z * 1000) / 1000);
+  }
+  function sheetsOf(view) { return [].slice.call(view.querySelectorAll('.stm-sheet')); }
+
+  /** Print the sheets in their own window (a Google Sites frame ignores window.print). Returns '' or an error text. */
+  function print(view) {
+    var sheets = sheetsOf(view);
+    if (!sheets.length) return 'يُرجى عرض الكشف أولًا.';
+    var w = window.open('', '_blank');
+    if (!w) return 'منع المتصفح فتح نافذة الطباعة. يُرجى السماح بالنوافذ المنبثقة (Pop-ups) لهذه الصفحة ثم المحاولة مرة أخرى.';
+    var a = document.getElementById('stmvCss'), b = document.getElementById('stmpCss');
+    if (!a || !b) { w.close(); console.error('STMP.print: statement styles missing'); return 'تعذّر تجهيز الطباعة. يُرجى المحاولة مرة أخرى.'; }
+    w.document.open();
+    w.document.write('<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>SUNRISE Resorts &amp; Cruises</title>' +
+      '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap">' +
+      '<style>@page{size:A4;margin:10mm}body{margin:0;background:#fff}</style></head><body></body></html>');
+    w.document.close();
+    [a, b].forEach(function (s) { var st = w.document.createElement('style'); st.textContent = s.textContent; w.document.head.appendChild(st); });
+    var box = w.document.createElement('div'); box.className = 'stm-sheets'; w.document.body.appendChild(box);
+    sheets.forEach(function (n) { box.appendChild(w.document.importNode(n, true)); });
+    var go = function () { w.focus(); w.print(); };
+    if (w.document.fonts && w.document.fonts.ready) w.document.fonts.ready.then(function () { setTimeout(go, 200); }, function (e) { console.warn('STMP.print: fonts not ready (' + e + ')'); go(); });
+    else setTimeout(go, 700);
+    return '';
+  }
+
+  var libs = {};
+  function load(src) {
+    if (libs[src]) return libs[src];
+    libs[src] = new Promise(function (ok, bad) {
+      var s = document.createElement('script'); s.src = src; s.async = true;
+      s.onload = function () { ok(); };
+      s.onerror = function () { delete libs[src]; bad(new Error('could not load ' + src)); };
+      document.head.appendChild(s);
+    });
+    return libs[src];
+  }
+
+  /** The statement font as CSS with the font files inside (data: URLs), for the PDF pictures. Kept for the visit. */
+  var fontCssP = null;
+  function embedFonts() {
+    if (fontCssP) return fontCssP;
+    fontCssP = fetch(FONT_CSS, { credentials: 'omit' }).then(function (r) { if (!r.ok) throw new Error('font css HTTP ' + r.status); return r.text(); })
+      .then(function (css) {
+        var urls = (css.match(/url\((https:[^)]+)\)/g) || []).map(function (u) { return u.slice(4, -1); });
+        if (!urls.length) throw new Error('font css has no font files');
+        return Promise.all(urls.map(function (u) {
+          return fetch(u, { credentials: 'omit' }).then(function (r) { if (!r.ok) throw new Error('font file HTTP ' + r.status); return r.blob(); })
+            .then(function (b) { return new Promise(function (ok, bad) { var f = new FileReader(); f.onload = function () { ok([u, f.result]); }; f.onerror = function () { bad(new Error('font file read failed')); }; f.readAsDataURL(b); }); });
+        })).then(function (pairs) { pairs.forEach(function (p) { css = css.split(p[0]).join(p[1]); }); return css; });
+      });
+    fontCssP.catch(function () { fontCssP = null; });
+    return fontCssP;
+  }
+
+  /** PDF of the shown sheets: every page is a picture, so the text cannot be edited. Must be called from a click. */
+  function pdf(view, fileName) {
+    var sheets = sheetsOf(view);
+    if (!sheets.length) return Promise.reject(new Error('no sheets'));
+    var framed = window.top !== window, win = null;
+    if (framed) {                                              // inside Google Sites: the file opens in a new tab (downloads may be blocked in the frame)
+      win = window.open('', '_blank');
+      if (!win) return Promise.reject(new Error('popup blocked'));
+      win.document.write('<p style="font-family:Tahoma,Arial;padding:20px;direction:rtl">جارٍ تجهيز ملف PDF...</p>');
+    }
+    var box = view.querySelector(':scope > .stm-sheets'), zoom = box ? box.style.zoom : '';
+    if (box) box.style.zoom = '';
+    return Promise.all([load(LIB_PDF), load(LIB_IMG)]).then(function () {
+      var J = window.jspdf && window.jspdf.jsPDF, HI = window.htmlToImage;
+      if (!J || !HI) throw new Error('PDF libraries did not start');
+      var out = new J({ orientation: 'p', unit: 'mm', format: 'a4', compress: true });
+      return embedFonts().catch(function (e) { console.warn('STMP.pdf: fonts not embedded (' + e.message + '), PDF uses the fallback font'); return ''; }).then(function (fontCss) {
+        var i = 0;
+        function next() {
+          if (i >= sheets.length) return out;
+          return HI.toJpeg(sheets[i], { quality: 0.92, pixelRatio: 2, backgroundColor: '#ffffff', fontEmbedCSS: fontCss, style: { boxShadow: 'none' } })
+            .then(function (u) { if (i > 0) out.addPage('a4', 'p'); out.addImage(u, 'JPEG', 0, 0, 210, 297); i++; return next(); });
+        }
+        return next();
+      });
+    }).then(function (out) {
+      out.setProperties({ title: fileName.replace(/\.pdf$/i, ''), creator: 'SUNRISE Resorts & Cruises' });
+      if (win) { win.location.href = out.output('bloburl'); }
+      else out.save(fileName);
+    }).catch(function (e) {
+      if (win) win.close();
+      throw e;
+    }).then(function () { if (box) box.style.zoom = zoom; }, function (e) { if (box) box.style.zoom = zoom; throw e; });
+  }
+
+  return { mount: mount, paginate: paginate, print: print, pdf: pdf, fit: fit, sheets: sheetsOf };
+})();
+/* ---------- SUPPLIER STATEMENT PAGES v1: show all statements, print all, PDF (not editable), company stamp on every page ---------- */
+function initStmPages() {
+  var box = $('sxStm'), inCode = $('stmCode'), side = $('sxSide');
+  if (!box || !inCode || typeof STMP === 'undefined' || typeof STMV === 'undefined') { console.error('initStmPages: statement panel missing, pages not added'); return; }
+  var bar = box.querySelector('.sx-stm-bar'), view = bar && bar.nextElementSibling, bPrint = bar && bar.querySelector('.go');
+  var msg = box.querySelector('.msg'), rows = box.querySelectorAll('.sx-stm-row'), pick = rows[1], bShow = pick && pick.querySelector('.go');
+  if (!view || !bPrint || !msg || !pick || !bShow) { console.error('initStmPages: statement controls missing, pages not added'); return; }
+
+  var tok = '', stamps = {}, mode = 'one';
+  function say(t) { msg.textContent = t || ''; msg.style.display = t ? 'block' : 'none'; }
+  function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; }
+  function logo() { var i = side && side.querySelector('.sx-logoL'); return i && i.src && i.style.display !== 'none' ? i.src : ''; }
+  function code() { return inCode.value.trim().toUpperCase(); }
+  function run(args) {
+    return new Promise(function (ok, bad) {
+      var r = google.script.run.withSuccessHandler(ok).withFailureHandler(function (e) { bad(new Error(e && e.message ? e.message : String(e))); });
+      r.supStatement.apply(r, [tok].concat(args));
+    });
+  }
+
+  // ---- the session token comes with the login (same as the statement tab); cleared on logout ----
+  var base = render;
+  render = function (r) { base(r); tok = r && typeof r.stmToken === 'string' ? r.stmToken : ''; stamps = {}; };
+  var back = $('backBtn');
+  if (back) back.addEventListener('click', function () { tok = ''; stamps = {}; }); else console.error('initStmPages: backBtn missing');
+
+  // ---- stamp: once per supplier code, from the server (after login only) ----
+  function getStamp() {
+    var c = code();
+    if (Object.prototype.hasOwnProperty.call(stamps, c)) return stamps[c];
+    if (!tok || !/^[A-Z0-9&]{3,20}$/.test(c)) return '';
+    stamps[c] = run([c, '', '']).then(function (r) {
+      if (!r || !r.ok) { console.warn('initStmPages: no stamp for ' + c + ' (' + (r && r.msg) + ')'); return ''; }
+      if (!r.stamp) console.warn('initStmPages: server sent no stamp - see Log STM_STAMP_ERROR');
+      return r.stamp || '';
+    }, function (e) { console.error('initStmPages stamp: ' + e.message); delete stamps[c]; return ''; });
+    return stamps[c];
+  }
+  STMP.mount(view, getStamp);
+
+  // ---- buttons ----
+  var bAll = el('button', 'go', 'عرض كل الكشوف'); bAll.type = 'button';
+  pick.appendChild(bAll);
+  var bPdf = el('button', 'go', 'تنزيل PDF'); bPdf.type = 'button';
+  bar.appendChild(bPdf);
+  function labels() { bPrint.textContent = mode === 'all' ? 'طباعة الكل' : 'طباعة'; }
+  function busy(b) { [bAll, bShow, bPrint, bPdf].forEach(function (x) { x.disabled = b; }); }
+  bShow.addEventListener('click', function () { mode = 'one'; labels(); });
+  labels();
+
+  bAll.onclick = function () {
+    var c = code();
+    if (!tok) { say('انتهت صلاحية الجلسة. يُرجى تسجيل الدخول مرة أخرى.'); return; }
+    if (!/^[A-Z0-9&]{3,20}$/.test(c)) { say('يُرجى إدخال كود المورد كما هو مدوّن في كشف الحساب (مثال: C0AL0187).'); return; }
+    busy(true); say('جارٍ تحميل الكشوف...');
+    run([c, '', '']).then(function (r) {
+      if (!r || !r.ok) { var u = new Error('pick refused'); u.user = r && r.msg ? r.msg : 'حدث خطأ. يُرجى المحاولة مرة أخرى.'; throw u; }
+      stamps[c] = Promise.resolve(r.stamp || '');
+      var list = [];
+      r.hotels.forEach(function (h) { h.periods.slice().reverse().forEach(function (p) { list.push([h.code, p]); }); });
+      var docs = [], bad = 0, i = 0;
+      function next() {
+        if (i >= list.length) return Promise.resolve();
+        var it = list[i++];
+        return run([c, it[0], it[1]]).then(function (s) {
+          if (s && s.ok) docs.push(s);
+          else { bad++; console.error('initStmPages: ' + c + ' ' + it.join(' ') + ' refused: ' + (s && s.msg)); }
+        }, function (e) { bad++; console.error('initStmPages: ' + c + ' ' + it.join(' ') + ' failed: ' + e.message); }).then(next);
+      }
+      return next().then(function () {
+        view.textContent = '';
+        docs.forEach(function (s) {
+          try { view.appendChild(STMV.build(s, logo())); }
+          catch (e) { bad++; console.error('initStmPages build ' + s.hotel + ' ' + s.period + ': ' + e.message); }
+        });
+        mode = 'all'; labels();
+        bar.style.display = view.children.length ? '' : 'none';
+        say(bad ? 'تعذّر تحميل بعض الكشوف. يُرجى المحاولة مرة أخرى.' : '');
+      });
+    }).catch(function (e) {
+      if (e.user) say(e.user);
+      else { console.error('initStmPages show all: ' + e.message); say('تعذّر الاتصال بالخدمة. يُرجى المحاولة بعد قليل.'); }
+    }).then(function () { busy(false); });
+  };
+
+  // print: every shown page, in its own window
+  bPrint.onclick = function () { say(STMP.print(view)); };
+
+  // PDF: pages as pictures, A4
+  bPdf.onclick = function () {
+    if (!STMP.sheets(view).length) { say('يُرجى عرض الكشف أولًا.'); return; }
+    var c = code().replace(/[^A-Z0-9]/g, '-'), h = $('stmHotel'), p = $('stmPer');
+    var name = mode === 'all' ? 'كشوف حساب ' + c + '.pdf' : 'كشف حساب ' + c + ' ' + (h ? h.value : '') + ' ' + (p ? p.value : '') + '.pdf';
+    busy(true); say('جارٍ تجهيز ملف PDF...');
+    STMP.pdf(view, name.replace(/\s+/g, ' ')).then(function () { say(''); }, function (e) {
+      console.error('initStmPages pdf: ' + e.message);
+      say(e.message === 'popup blocked' ? 'منع المتصفح فتح نافذة الطباعة. يُرجى السماح بالنوافذ المنبثقة (Pop-ups) لهذه الصفحة ثم المحاولة مرة أخرى.' : 'تعذّر تجهيز ملف PDF. يُرجى المحاولة مرة أخرى.');
+    }).then(function () { busy(false); });
+  };
+}
+initStmPages();
 </script>
 </body>
 </html>
