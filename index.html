@@ -1845,7 +1845,7 @@ initStmPages();
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit, function (e) { console.warn('sxLayout3: fonts not ready (' + e + ')'); fit(); });
   fit();
 })();
-/* ---------- CHEQUES v2 (06-12-2026): supplier cheque tracking page + receipt document for ready cheques (data: supCheques) ---------- */
+/* ---------- CHEQUES v3 (06-12-2026): cheque tracking (icon timeline: white / green / blue) + receipt document (data: supCheques) ---------- */
 (function () {
   var side = $('sxSide'), result = $('result'), nChq = $('sxNavChq'), nHome = $('sxNavHome');
   if (!side || !result || !nChq) { console.error('initCheques: portal elements missing, cheque page not added'); return; }
@@ -1919,29 +1919,39 @@ initStmPages();
     '.cq-f{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}',
     '.cq-f button{height:32px;padding:0 14px;border-radius:999px;border:1px solid #3A4152;background:transparent;color:#A3AAB8;font:inherit;font-size:13px;cursor:pointer}',
     '.cq-f button.on{background:#E8EAEE;color:#0D1018;border-color:#E8EAEE}',
-    '.cq-row{background:#141925;border:1px solid #262C3A;border-radius:12px;padding:14px 16px;margin-bottom:10px}',
-    '.cq-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}',
+    '.cq-row{background:#141925;border:1px solid #262C3A;border-radius:12px;padding:16px 18px;margin-bottom:10px;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1.6fr) 150px 190px;gap:18px;align-items:center}',
     '.cq-t1{font-size:15px;font-weight:600}',
     '.cq-t2{color:#A3AAB8;font-size:12.5px;margin-top:3px;line-height:1.7}',
-    '.cq-amt{font-size:16px;font-weight:600;direction:ltr;white-space:nowrap;text-align:left}',
-    '.cq-pill{display:inline-block;margin-top:6px;font-size:12px;border:1px solid #3A4152;border-radius:999px;padding:2px 10px;white-space:nowrap}',
-    '.cq-pill.READY{border-color:#E8EAEE;color:#E8EAEE}',
-    '.cq-pill.DELIVERED{color:#A3AAB8}',
-    '.cq-bar{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:12px}',
-    '.cq-bar i{height:6px;border-radius:3px;background:#262C3A}',
-    '.cq-bar i.d{background:#E8EAEE}',
-    '.cq-lb{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:5px;font-size:12px;color:#6F7685}',
-    '.cq-lb .a{color:#E8EAEE;font-weight:600}',
+    '.cq-tl{display:flex;align-items:flex-start}',
+    '.cq-st{flex:1;display:flex;flex-direction:column;align-items:center;position:relative;font-size:12px;color:#6F7685;text-align:center}',
+    '.cq-st:not(:last-child)::after{content:"";position:absolute;top:17px;inset-inline-start:50%;width:100%;border-top:2px dashed #3A4152}',
+    '.cq-st.dn:not(:last-child)::after{border-top:2px solid #E8EAEE}',
+    '.cq-c{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#1B2130;border:1.5px solid #3A4152;position:relative;z-index:1;color:#6F7685;margin-bottom:5px}',
+    '.cq-c svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}',
+    '.cq-c.on-SIGNING{background:#E8EAEE;border-color:#E8EAEE;color:#0D1018}',
+    '.cq-c.on-READY{background:#2EA043;border-color:#2EA043;color:#fff}',
+    '.cq-c.on-DELIVERED{background:#2F81F7;border-color:#2F81F7;color:#fff}',
+    '.cq-c.cur{box-shadow:0 0 0 5px rgba(255,255,255,.10)}',
+    '.cq-st .a{color:#E8EAEE;font-weight:600}',
+    '.cq-st em{font-style:normal;font-size:11px;color:#A3AAB8;margin-top:1px;direction:ltr}',
+    '.cq-money{text-align:center}',
+    '.cq-amt{font-size:16px;font-weight:600;direction:ltr;white-space:nowrap}',
+    '.cq-pill{display:inline-block;margin-top:6px;font-size:12px;border:1px solid #3A4152;border-radius:999px;padding:2px 10px}',
+    '.cq-pill.SIGNING{border-color:#E8EAEE;color:#E8EAEE}',
+    '.cq-pill.READY{border-color:#2EA043;color:#3FB950}',
+    '.cq-pill.DELIVERED{border-color:#2F81F7;color:#58A6FF}',
+    '.cq-act{display:flex;justify-content:flex-end}',
     '.cq-empty,.cq-msg{background:#141925;border:1px solid #262C3A;border-radius:12px;padding:18px;color:#A3AAB8;text-align:center}',
     '.cq-msg button{margin-top:10px}',
     '.cq-rules{background:#141925;border:1px solid #262C3A;border-radius:12px;padding:14px 18px;margin-top:14px}',
     '.cq-rules b{display:block;font-size:14px;font-weight:600;margin-bottom:6px}',
     '.cq-rules ul{margin:0;padding-inline-start:20px;color:#C9CED8;font-size:13px;line-height:1.9}',
-    '.cq-rbtn{margin-top:12px;height:36px;padding:0 16px;font-size:13px}',
+    '.cq-rbtn{height:38px;padding:0 16px;font-size:13px;white-space:nowrap}',
     '.cq-all{display:flex;justify-content:flex-end;margin:-4px 0 12px}',
     '.cq-all .go{height:38px;padding:0 18px;font-size:13px}',
     '.cq-pop{background:rgba(243,29,50,.10);border:1px solid #3A4152;border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:13px}',
-    '@media (max-width:820px){.cq-k{grid-template-columns:1fr}.cq-top{flex-direction:column}.cq-amt{text-align:right}}',
+    '@media (max-width:1100px){.cq-row{grid-template-columns:minmax(0,1fr) minmax(0,1.4fr)}.cq-money{text-align:start}.cq-act{justify-content:flex-start}}',
+    '@media (max-width:820px){.cq-k{grid-template-columns:1fr}.cq-row{grid-template-columns:1fr;gap:12px}}',
     '@media print{#sxChq{display:none !important}}'
   ].join('\n');
   document.head.appendChild(css);
@@ -2091,30 +2101,35 @@ initStmPages();
     var shown = rows.filter(function (r) { return filt === 'ALL' || r.status === filt; });
     if (!shown.length) box.appendChild(el('div', 'cq-empty', t('noneF')));
     var step = { SIGNING: 1, READY: 2, DELIVERED: 3 };
+    var ICONS = {
+      SIGNING: '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>',
+      READY: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+      DELIVERED: '<svg viewBox="0 0 24 24"><path d="M12 4v10M7.5 9.5L12 14l4.5-4.5"/><path d="M4 17v3h16v-3"/></svg>'
+    };
     shown.forEach(function (r) {
-      var row = el('div', 'cq-row'), top = el('div', 'cq-top'), a = el('div'), z = el('div');
+      var row = el('div', 'cq-row'), a = el('div', 'cq-info'), tl = el('div', 'cq-tl'), z = el('div', 'cq-money'), act = el('div', 'cq-act');
       a.appendChild(el('div', 'cq-t1', t('chq') + r.cheque + ' — ' + (r.hotel_name || r.hotel)));
-      var info = t('due') + month(r.month);
-      if (r.status === 'DELIVERED' && r.delivered_on) info += ' · ' + t('deliveredOn') + day(r.delivered_on);
-      else if (r.status === 'READY' && r.approved_at) info += ' · ' + t('approved') + day(r.approved_at);
-      else if (r.status === 'SIGNING' && r.created_at) info += ' · ' + t('inSign') + day(r.created_at);
-      a.appendChild(el('div', 'cq-t2', info));
+      a.appendChild(el('div', 'cq-t2', t('due') + month(r.month)));
+      var dates = { SIGNING: r.created_at, READY: r.approved_at, DELIVERED: r.delivered_on };
+      ['SIGNING', 'READY', 'DELIVERED'].forEach(function (s, i) {
+        var done = i < step[r.status], cur = s === r.status;
+        var st = el('div', 'cq-st' + (i + 1 < step[r.status] ? ' dn' : ''));
+        var c = el('div', 'cq-c' + (done ? ' on-' + s : '') + (cur ? ' cur' : ''));
+        c.innerHTML = ICONS[s];                                   // fixed icons from this file, no user data
+        st.appendChild(c);
+        st.appendChild(el('span', cur ? 'a' : '', t(s)));
+        st.appendChild(el('em', '', done && dates[s] ? day(dates[s]).slice(0, 5) : '—'));
+        tl.appendChild(st);
+      });
       z.appendChild(el('div', 'cq-amt', money(r.amount, r.currency)));
       var pill = r.status === 'READY' && r.expected_from ? t('readyFrom') + day(r.expected_from) : t(r.status);
-      var pw = el('div'); pw.style.textAlign = en() ? 'right' : 'left';
-      pw.appendChild(el('span', 'cq-pill ' + r.status, pill)); z.appendChild(pw);
-      top.appendChild(a); top.appendChild(z); row.appendChild(top);
-      var bar = el('div', 'cq-bar'), lb = el('div', 'cq-lb');
-      ['SIGNING', 'READY', 'DELIVERED'].forEach(function (s, i) {
-        bar.appendChild(el('i', i < step[r.status] ? 'd' : ''));
-        lb.appendChild(el('div', s === r.status ? 'a' : '', t(s)));
-      });
-      row.appendChild(bar); row.appendChild(lb);
+      z.appendChild(el('span', 'cq-pill ' + r.status, pill));
       if (r.status === 'READY') {
         var rb = el('button', 'go cq-rbtn', t('rcpt')); rb.type = 'button';
         rb.onclick = function () { printReceipts([r]); };
-        row.appendChild(rb);
+        act.appendChild(rb);
       }
+      row.appendChild(a); row.appendChild(tl); row.appendChild(z); row.appendChild(act);
       box.appendChild(row);
     });
     box.appendChild(rulesBox());
