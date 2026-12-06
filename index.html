@@ -1845,11 +1845,11 @@ initStmPages();
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit, function (e) { console.warn('sxLayout3: fonts not ready (' + e + ')'); fit(); });
   fit();
 })();
-/* ---------- CHEQUES v1 (06-12-2026): supplier cheque tracking page (data: supCheques on the server) ---------- */
+/* ---------- CHEQUES v2 (06-12-2026): supplier cheque tracking page + receipt document for ready cheques (data: supCheques) ---------- */
 (function () {
   var side = $('sxSide'), result = $('result'), nChq = $('sxNavChq'), nHome = $('sxNavHome');
   if (!side || !result || !nChq) { console.error('initCheques: portal elements missing, cheque page not added'); return; }
-  var tok = '', data = null, filt = 'ALL', busy = false;
+  var tok = '', data = null, filt = 'ALL', busy = false, supName = '', supTax = '', popMsg = '';
   var MONTHS_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
   var MONTHS_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   var T = {
@@ -1872,8 +1872,22 @@ initStmPages();
     fail: ['تعذّر الاتصال بالخدمة. يُرجى المحاولة بعد قليل.', 'Could not reach the service. Please try again shortly.'],
     expired: ['انتهت صلاحية الجلسة. يُرجى تسجيل الدخول مرة أخرى.', 'Your session has expired. Please sign in again.'],
     retry: ['إعادة المحاولة', 'Try again'],
-    note: ['يُرجى الحضور لاستلام الشيك بعد أن تصبح حالته "جاهز للتسليم". للاستفسار: حسابات الفندق.', 'Please come to collect the cheque once it shows "Ready for collection". Questions: the hotel accounts team.']
+    rcpt: ['طباعة مستند الاستلام', 'Print receipt document'],
+    rcptAll: ['طباعة مستندات كل الشيكات الجاهزة', 'Print documents for all ready cheques'],
+    popup: ['منع المتصفح فتح نافذة الطباعة. يُرجى السماح بالنوافذ المنبثقة (Pop-ups) لهذه الصفحة ثم المحاولة مرة أخرى.', 'The browser blocked the print window. Please allow pop-ups for this page and try again.'],
+    rulesH: ['تعليمات استلام الشيكات', 'Cheque collection instructions']
   };
+  var RULES = [[
+    'يُرجى طباعة مستند الاستلام للشيك الجاهز وإحضاره عند الاستلام.',
+    'يُختم المستند بالختم الضريبي للشركة (المتضمن رقم التسجيل الضريبي)، في المكان المخصص أسفل يسار المستند.',
+    'يجب أن يكون الختم أصليًا (ختمًا حيًّا)، ولا تُقبل الصور الملونة أو المطبوعة للختم.',
+    'مواعيد تسليم الشيكات: من الأحد إلى الخميس، من الساعة 1:00 حتى 3:00 مساءً طوال العام.'
+  ], [
+    'Please print the receipt document for the ready cheque and bring it when collecting.',
+    'Stamp the document with the company tax stamp (showing the tax registration number), in the box at the bottom left of the document.',
+    'The stamp must be an original (wet) stamp. Colour copies or printed images of the stamp are not accepted.',
+    'Cheque collection hours: Sunday to Thursday, 1:00 to 3:00 pm, all year round.'
+  ]];
   function en() { return document.documentElement.lang === 'en'; }
   function t(k) { return T[k][en() ? 1 : 0]; }
   function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined && txt !== null) e.textContent = txt; return e; }
@@ -1920,7 +1934,13 @@ initStmPages();
     '.cq-lb .a{color:#E8EAEE;font-weight:600}',
     '.cq-empty,.cq-msg{background:#141925;border:1px solid #262C3A;border-radius:12px;padding:18px;color:#A3AAB8;text-align:center}',
     '.cq-msg button{margin-top:10px}',
-    '.cq-note{color:#A3AAB8;font-size:12.5px;margin-top:12px;line-height:1.8}',
+    '.cq-rules{background:#141925;border:1px solid #262C3A;border-radius:12px;padding:14px 18px;margin-top:14px}',
+    '.cq-rules b{display:block;font-size:14px;font-weight:600;margin-bottom:6px}',
+    '.cq-rules ul{margin:0;padding-inline-start:20px;color:#C9CED8;font-size:13px;line-height:1.9}',
+    '.cq-rbtn{margin-top:12px;height:36px;padding:0 16px;font-size:13px}',
+    '.cq-all{display:flex;justify-content:flex-end;margin:-4px 0 12px}',
+    '.cq-all .go{height:38px;padding:0 18px;font-size:13px}',
+    '.cq-pop{background:rgba(243,29,50,.10);border:1px solid #3A4152;border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:13px}',
     '@media (max-width:820px){.cq-k{grid-template-columns:1fr}.cq-top{flex-direction:column}.cq-amt{text-align:right}}',
     '@media print{#sxChq{display:none !important}}'
   ].join('\n');
@@ -1929,6 +1949,102 @@ initStmPages();
   // ---- page ----
   var box = el('section'); box.id = 'sxChq'; box.className = 'no-print'; box.setAttribute('data-noi18n', '');
   result.insertBefore(box, result.firstChild);
+
+  function rulesBox() {
+    var r = el('div', 'cq-rules'), ul = el('ul');
+    r.appendChild(el('b', '', t('rulesH')));
+    RULES[en() ? 1 : 0].forEach(function (x) { ul.appendChild(el('li', '', x)); });
+    r.appendChild(ul);
+    return r;
+  }
+
+  /* ---- receipt document (always Arabic: official paper) ---- */
+  var ONES = ['', 'واحد', 'اثنان', 'ثلاثة', 'أربعة', 'خمسة', 'ستة', 'سبعة', 'ثمانية', 'تسعة', 'عشرة', 'أحد عشر', 'اثنا عشر',
+              'ثلاثة عشر', 'أربعة عشر', 'خمسة عشر', 'ستة عشر', 'سبعة عشر', 'ثمانية عشر', 'تسعة عشر'];
+  var TENS = ['', '', 'عشرون', 'ثلاثون', 'أربعون', 'خمسون', 'ستون', 'سبعون', 'ثمانون', 'تسعون'];
+  var HUND = ['', 'مائة', 'مائتان', 'ثلاثمائة', 'أربعمائة', 'خمسمائة', 'ستمائة', 'سبعمائة', 'ثمانمائة', 'تسعمائة'];
+  var SCALE = [null, ['ألف', 'ألفان', 'آلاف'], ['مليون', 'مليونان', 'ملايين'], ['مليار', 'ملياران', 'مليارات']];
+  function words999(n) {
+    var h = Math.floor(n / 100), r = n % 100, out = [];
+    if (h) out.push(HUND[h]);
+    if (r) out.push(r < 20 ? ONES[r] : (r % 10 ? ONES[r % 10] + ' و' : '') + TENS[Math.floor(r / 10)]);
+    return out.join(' و');
+  }
+  function words(n) {
+    if (!(n >= 0) || n >= 1e12 || Math.floor(n) !== n) throw new Error('tafqeet: bad number ' + n);
+    if (n === 0) return 'صفر';
+    var parts = [], g = 0;
+    while (n > 0) {
+      var x = n % 1000; n = Math.floor(n / 1000);
+      if (x) {
+        var w;
+        if (!g) w = words999(x);
+        else if (x === 1) w = SCALE[g][0];
+        else if (x === 2) w = SCALE[g][1];
+        else if (x <= 10) w = words999(x) + ' ' + SCALE[g][2];
+        else w = words999(x) + ' ' + SCALE[g][0];
+        parts.unshift(w);
+      }
+      g++;
+    }
+    return parts.join(' و');
+  }
+  var CUR = { EGP: ['جنيه مصري', 'قرش', 'جنيه'], USD: ['دولار أمريكي', 'سنت', 'دولار'], EUR: ['يورو', 'سنت', 'يورو'], GBP: ['جنيه إسترليني', 'بنس', 'جنيه إسترليني'] };
+  function tafqeet(amount, cur) {
+    var c = CUR[cur] || [cur, '', cur], cents = Math.round(Number(amount) * 100);
+    if (!isFinite(cents) || cents <= 0) throw new Error('tafqeet: bad amount ' + amount);
+    var whole = Math.floor(cents / 100), frac = cents % 100;
+    var s = 'فقط ' + words(whole) + ' ' + c[0];
+    if (frac) s += c[1] ? ' و' + words(frac) + ' ' + c[1] : ' و' + frac + '/100';
+    return s + ' لا غير';
+  }
+  function bankOf(chq) { return /^93\d{7}$/.test(String(chq)) ? 'البنك العربي الأفريقي الدولي' : 'البنك التجاري الدولي'; }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function monthAr(s) { var m = /^(\d{4})-(\d{2})$/.exec(String(s || '')), i = m ? Number(m[2]) - 1 : -1; return i >= 0 && i < 12 ? MONTHS_AR[i] + ' ' + m[1] : String(s || ''); }
+  function moneyAr(n, cur) { return Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ' + (CUR[cur] ? CUR[cur][2] : cur); }
+  function receiptHtml(r) {
+    var hotel = esc(r.hotel_name || r.hotel), sup = esc(supName), mon = esc('شهر ' + monthAr(r.month));
+    var amt = esc(moneyAr(r.amount, r.currency)), now = new Date();
+    var printed = ('0' + now.getDate()).slice(-2) + '/' + ('0' + (now.getMonth() + 1)).slice(-2) + '/' + now.getFullYear();
+    return '<div class="pg">' +
+      '<div class="hd">التاريخ: <span class="ln" style="width:55mm"></span></div>' +
+      '<div class="sec"><h4>تفويض</h4>السادة / <b>' + hotel + '</b><br>فوضنا نحن شركة: <b>' + sup + '</b><br>' +
+        'السيد: <span class="ln" style="width:110mm"></span><br>بطاقة الرقم القومي: <span class="ln" style="width:90mm"></span><br>' +
+        'باستلام الشيك المبيّن أدناه المستحق لنا طرفكم، وهذا تفويض منا بذلك. ولكم جزيل الشكر.</div>' +
+      '<div class="sec"><h4>إيصال استلام شيك</h4>استلمنا نحن شركة: <b>' + sup + '</b> من <b>' + hotel + '</b><br>' +
+        'مبلغًا وقدره: <b>' + amt + '</b> (' + esc(tafqeet(r.amount, r.currency)) + ')<br>' +
+        'وذلك قيمة مستحقات <b>' + mon + '</b>، بشيك رقم: <b dir="ltr">' + esc(r.cheque) + '</b> مسحوب على <b>' + esc(bankOf(r.cheque)) + '</b></div>' +
+      '<div class="sec"><h4>مخالصة مالية</h4>السادة / <b>' + hotel + '</b><br>بالإشارة إلى مستحقات <b>' + mon + '</b>، نفيد سيادتكم علمًا بأننا قمنا بتحصيل ' +
+        'المبلغ المستحق وقدره <b>' + amt + '</b>، ولا يحق لنا المطالبة بأي مبلغ يخص الفترة المذكورة.</div>' +
+      '<div class="ft"><div class="ref" dir="ltr">Ref: ' + esc(r.hotel) + '-' + esc(r.cheque) + (supTax ? ' · Tax ' + esc(supTax) : '') + ' · printed ' + printed + '</div>' +
+        '<div class="st">الختم الضريبي (أصلي)</div></div>' +
+    '</div>';
+  }
+  function printReceipts(list) {
+    popMsg = '';
+    var body;
+    try { body = list.map(receiptHtml).join(''); }
+    catch (e) { console.error('initCheques receipt: ' + e.message); popMsg = t('fail'); show(); return; }
+    var w = window.open('', '_blank');
+    if (!w) { popMsg = t('popup'); show(); return; }
+    w.document.open();
+    w.document.write('<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>مستند استلام شيك</title>' +
+      '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600&display=swap">' +
+      '<style>@page{size:A4;margin:14mm}body{margin:0;font-family:"IBM Plex Sans Arabic",Tahoma,Arial,sans-serif;color:#111;font-size:14px;line-height:2.1}' +
+      '.pg{height:265mm;display:flex;flex-direction:column;box-sizing:border-box}.pg+.pg{break-before:page;page-break-before:always}' +
+      '.hd{border-bottom:2px solid #111;padding-bottom:8px;margin-bottom:16px;text-align:right}' +
+      '.sec{border:1px solid #9aa0aa;border-radius:8px;padding:12px 16px;margin-bottom:14px}' +
+      '.sec h4{margin:0 0 6px;font-size:16px;text-align:center;text-decoration:underline}' +
+      '.ln{display:inline-block;border-bottom:1px dotted #444;height:1.3em;vertical-align:bottom}' +
+      '.ft{margin-top:auto;display:flex;justify-content:space-between;align-items:flex-end;padding-top:16px}' +
+      '.st{width:62mm;height:38mm;border:2px dashed #666;border-radius:10px;display:flex;align-items:center;justify-content:center;color:#555;font-size:13px}' +
+      '.ref{font-size:11px;color:#666}@media screen{body{background:#eee}.pg{background:#fff;width:182mm;margin:10px auto;padding:14mm}}</style></head><body>' + body + '</body></html>');
+    w.document.close();
+    var go = function () { w.focus(); w.print(); };
+    if (w.document.fonts && w.document.fonts.ready) w.document.fonts.ready.then(function () { setTimeout(go, 150); }, function (e) { console.warn('initCheques: fonts not ready (' + e + '), printing anyway'); go(); });
+    else setTimeout(go, 600);
+    show();
+  }
 
   function show() {
     box.textContent = '';
@@ -1955,7 +2071,14 @@ initStmPages();
       k.appendChild(c);
     });
     box.appendChild(k);
-    if (!rows.length) { box.appendChild(el('div', 'cq-empty', t('none'))); box.appendChild(el('div', 'cq-note', t('note'))); return; }
+    if (!rows.length) { box.appendChild(el('div', 'cq-empty', t('none'))); box.appendChild(rulesBox()); return; }
+    if (popMsg) box.appendChild(el('div', 'cq-pop', popMsg));
+    var ready = rows.filter(function (r) { return r.status === 'READY'; });
+    if (ready.length > 1) {
+      var allW = el('div', 'cq-all'), allB = el('button', 'go', t('rcptAll')); allB.type = 'button';
+      allB.onclick = function () { printReceipts(ready); };
+      allW.appendChild(allB); box.appendChild(allW);
+    }
 
     var f = el('div', 'cq-f');
     ['ALL', 'SIGNING', 'READY', 'DELIVERED'].forEach(function (s) {
@@ -1987,9 +2110,14 @@ initStmPages();
         lb.appendChild(el('div', s === r.status ? 'a' : '', t(s)));
       });
       row.appendChild(bar); row.appendChild(lb);
+      if (r.status === 'READY') {
+        var rb = el('button', 'go cq-rbtn', t('rcpt')); rb.type = 'button';
+        rb.onclick = function () { printReceipts([r]); };
+        row.appendChild(rb);
+      }
       box.appendChild(row);
     });
-    box.appendChild(el('div', 'cq-note', t('note')));
+    box.appendChild(rulesBox());
   }
 
   function load() {
@@ -2034,9 +2162,15 @@ initStmPages();
 
   // ---- session: the statement ticket also opens the cheques ----
   var baseR = render;
-  render = function (r) { baseR(r); tok = r && typeof r.stmToken === 'string' ? r.stmToken : ''; data = null; close(); };
+  render = function (r) {
+    baseR(r);
+    tok = r && typeof r.stmToken === 'string' ? r.stmToken : ''; data = null; popMsg = '';
+    var n0 = r && r.notices && r.notices[0];
+    supName = n0 ? String(n0.supplierName || '') : ''; supTax = n0 ? String(n0.supplierTax || '') : '';
+    close();
+  };
   var back = $('backBtn');
-  if (back) back.addEventListener('click', function () { tok = ''; data = null; close(); box.textContent = ''; });
+  if (back) back.addEventListener('click', function () { tok = ''; data = null; supName = ''; supTax = ''; close(); box.textContent = ''; });
   else console.error('initCheques: backBtn missing, logout will not clear the cheque page');
   new MutationObserver(function () { if (document.body.classList.contains('sx-chq-on')) show(); })
     .observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
