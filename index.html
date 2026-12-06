@@ -170,7 +170,7 @@
       withSuccessHandler: function (f) { ok = f; return r; },
       withFailureHandler: function (f) { fail = f; return r; }
     };
-    ['getOptions', 'getNotices', 'changePassword', 'registerPrints', 'teamNotices', 'teamFind', 'teamLetter', 'supStatement', 'supStatementAll'].forEach(function (fn) {
+    ['getOptions', 'getNotices', 'changePassword', 'registerPrints', 'teamNotices', 'teamFind', 'teamLetter', 'supStatement', 'supStatementAll', 'supCheques'].forEach(function (fn) {
       r[fn] = function () {
         var args = Array.prototype.slice.call(arguments), S = ok, F = fail;
         fetch(API_URL, { method: 'POST', body: JSON.stringify({ fn: fn, args: args }), credentials: 'omit', redirect: 'follow' })
@@ -1844,6 +1844,202 @@ initStmPages();
   new MutationObserver(fit).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit, function (e) { console.warn('sxLayout3: fonts not ready (' + e + ')'); fit(); });
   fit();
+})();
+/* ---------- CHEQUES v1 (06-12-2026): supplier cheque tracking page (data: supCheques on the server) ---------- */
+(function () {
+  var side = $('sxSide'), result = $('result'), nChq = $('sxNavChq'), nHome = $('sxNavHome');
+  if (!side || !result || !nChq) { console.error('initCheques: portal elements missing, cheque page not added'); return; }
+  var tok = '', data = null, filt = 'ALL', busy = false;
+  var MONTHS_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+  var MONTHS_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  var T = {
+    title: ['تتبع الشيكات', 'Cheque tracking'],
+    updated: ['آخر تحديث للبيانات: ', 'Data last updated: '],
+    SIGNING: ['تحت التوقيع', 'Under signing'],
+    READY: ['جاهز للتسليم', 'Ready for collection'],
+    DELIVERED: ['تم التسليم', 'Collected'],
+    delivered60: ['تم التسليم (آخر 60 يومًا)', 'Collected (last 60 days)'],
+    all: ['الكل', 'All'],
+    chq: ['شيك رقم ', 'Cheque no. '],
+    due: ['مستحقات شهر ', 'Dues for '],
+    readyFrom: ['جاهز للتسليم ابتداءً من ', 'Ready for collection from '],
+    deliveredOn: ['تم التسليم بتاريخ ', 'Collected on '],
+    inSign: ['دخل التوقيع بتاريخ ', 'Sent for signing on '],
+    approved: ['تم الاعتماد بتاريخ ', 'Approved on '],
+    none: ['لا توجد شيكات قيد المتابعة حاليًا.', 'No cheques to follow right now.'],
+    noneF: ['لا توجد شيكات بهذه الحالة.', 'No cheques with this status.'],
+    loading: ['جارٍ تحميل الشيكات...', 'Loading cheques...'],
+    fail: ['تعذّر الاتصال بالخدمة. يُرجى المحاولة بعد قليل.', 'Could not reach the service. Please try again shortly.'],
+    expired: ['انتهت صلاحية الجلسة. يُرجى تسجيل الدخول مرة أخرى.', 'Your session has expired. Please sign in again.'],
+    retry: ['إعادة المحاولة', 'Try again'],
+    note: ['يُرجى الحضور لاستلام الشيك بعد أن تصبح حالته "جاهز للتسليم". للاستفسار: حسابات الفندق.', 'Please come to collect the cheque once it shows "Ready for collection". Questions: the hotel accounts team.']
+  };
+  function en() { return document.documentElement.lang === 'en'; }
+  function t(k) { return T[k][en() ? 1 : 0]; }
+  function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined && txt !== null) e.textContent = txt; return e; }
+  function day(s) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s || '')); return m ? m[3] + '/' + m[2] + '/' + m[1] : ''; }
+  function month(s) {
+    var m = /^(\d{4})-(\d{2})$/.exec(String(s || '')), i = m ? Number(m[2]) - 1 : -1;
+    return i >= 0 && i < 12 ? (en() ? MONTHS_EN[i] : MONTHS_AR[i]) + ' ' + m[1] : String(s || '');
+  }
+  function money(n, cur) {
+    var x = Number(n);
+    if (!isFinite(x)) { console.error('initCheques: bad amount ' + n); return String(n); }
+    return cur + ' ' + x.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  // ---- styles (dark portal colours) ----
+  var css = el('style'); css.id = 'sxChqCss';
+  css.textContent = [
+    '#sxChq{display:none}',
+    'body.sx-chq-on #sxChq{display:block}',
+    'body.sx-chq-on #result > .card, body.sx-chq-on #notices, body.sx-chq-on .sx-dash, body.sx-chq-on #sxStm, body.sx-chq-on #sxHome, body.sx-chq-on .print-block, body.sx-chq-on #sxNavAll{display:none !important}',
+    '.cq-h{font-size:24px;font-weight:600;margin:0 0 2px}',
+    '.cq-sub{color:#A3AAB8;font-size:13px;margin:0 0 14px}',
+    '.cq-k{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:14px}',
+    '.cq-kc{background:#141925;border:1px solid #262C3A;border-radius:12px;padding:12px 14px}',
+    '.cq-kc span{color:#A3AAB8;font-size:12.5px}',
+    '.cq-kc b{display:block;font-size:22px;font-weight:600;margin-top:2px}',
+    '.cq-kc small{display:block;color:#A3AAB8;font-size:12px;direction:ltr;text-align:right;line-height:1.7}',
+    'html[dir="ltr"] .cq-kc small{text-align:left}',
+    '.cq-f{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}',
+    '.cq-f button{height:32px;padding:0 14px;border-radius:999px;border:1px solid #3A4152;background:transparent;color:#A3AAB8;font:inherit;font-size:13px;cursor:pointer}',
+    '.cq-f button.on{background:#E8EAEE;color:#0D1018;border-color:#E8EAEE}',
+    '.cq-row{background:#141925;border:1px solid #262C3A;border-radius:12px;padding:14px 16px;margin-bottom:10px}',
+    '.cq-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}',
+    '.cq-t1{font-size:15px;font-weight:600}',
+    '.cq-t2{color:#A3AAB8;font-size:12.5px;margin-top:3px;line-height:1.7}',
+    '.cq-amt{font-size:16px;font-weight:600;direction:ltr;white-space:nowrap;text-align:left}',
+    '.cq-pill{display:inline-block;margin-top:6px;font-size:12px;border:1px solid #3A4152;border-radius:999px;padding:2px 10px;white-space:nowrap}',
+    '.cq-pill.READY{border-color:#E8EAEE;color:#E8EAEE}',
+    '.cq-pill.DELIVERED{color:#A3AAB8}',
+    '.cq-bar{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:12px}',
+    '.cq-bar i{height:6px;border-radius:3px;background:#262C3A}',
+    '.cq-bar i.d{background:#E8EAEE}',
+    '.cq-lb{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:5px;font-size:12px;color:#6F7685}',
+    '.cq-lb .a{color:#E8EAEE;font-weight:600}',
+    '.cq-empty,.cq-msg{background:#141925;border:1px solid #262C3A;border-radius:12px;padding:18px;color:#A3AAB8;text-align:center}',
+    '.cq-msg button{margin-top:10px}',
+    '.cq-note{color:#A3AAB8;font-size:12.5px;margin-top:12px;line-height:1.8}',
+    '@media (max-width:820px){.cq-k{grid-template-columns:1fr}.cq-top{flex-direction:column}.cq-amt{text-align:right}}',
+    '@media print{#sxChq{display:none !important}}'
+  ].join('\n');
+  document.head.appendChild(css);
+
+  // ---- page ----
+  var box = el('section'); box.id = 'sxChq'; box.className = 'no-print'; box.setAttribute('data-noi18n', '');
+  result.insertBefore(box, result.firstChild);
+
+  function show() {
+    box.textContent = '';
+    box.appendChild(el('div', 'cq-h', t('title')));
+    if (busy) { box.appendChild(el('div', 'cq-empty', t('loading'))); return; }
+    if (!data) return;
+    if (data.err) {
+      var m = el('div', 'cq-msg', data.err);
+      if (!data.expired) { var b = el('button', 'go', t('retry')); b.type = 'button'; b.onclick = load; m.appendChild(el('br')); m.appendChild(b); }
+      box.appendChild(m); return;
+    }
+    if (data.updated_at) box.appendChild(el('div', 'cq-sub', t('updated') + day(data.updated_at) + ' ' + String(data.updated_at).slice(11, 16)));
+    var rows = data.rows || [], sum = { SIGNING: {}, READY: {}, DELIVERED: {} }, cnt = { SIGNING: 0, READY: 0, DELIVERED: 0 };
+    rows.forEach(function (r) {
+      if (!cnt.hasOwnProperty(r.status)) { console.error('initCheques: unknown status ' + r.status); return; }
+      cnt[r.status]++; sum[r.status][r.currency] = (sum[r.status][r.currency] || 0) + Number(r.amount);
+    });
+    var k = el('div', 'cq-k');
+    ['SIGNING', 'READY', 'DELIVERED'].forEach(function (s) {
+      var c = el('div', 'cq-kc');
+      c.appendChild(el('span', '', s === 'DELIVERED' ? t('delivered60') : t(s)));
+      c.appendChild(el('b', '', String(cnt[s])));
+      Object.keys(sum[s]).forEach(function (cur) { c.appendChild(el('small', '', money(sum[s][cur], cur))); });
+      k.appendChild(c);
+    });
+    box.appendChild(k);
+    if (!rows.length) { box.appendChild(el('div', 'cq-empty', t('none'))); box.appendChild(el('div', 'cq-note', t('note'))); return; }
+
+    var f = el('div', 'cq-f');
+    ['ALL', 'SIGNING', 'READY', 'DELIVERED'].forEach(function (s) {
+      var b = el('button', filt === s ? 'on' : '', s === 'ALL' ? t('all') : t(s)); b.type = 'button';
+      b.onclick = function () { filt = s; show(); };
+      f.appendChild(b);
+    });
+    box.appendChild(f);
+
+    var shown = rows.filter(function (r) { return filt === 'ALL' || r.status === filt; });
+    if (!shown.length) box.appendChild(el('div', 'cq-empty', t('noneF')));
+    var step = { SIGNING: 1, READY: 2, DELIVERED: 3 };
+    shown.forEach(function (r) {
+      var row = el('div', 'cq-row'), top = el('div', 'cq-top'), a = el('div'), z = el('div');
+      a.appendChild(el('div', 'cq-t1', t('chq') + r.cheque + ' — ' + (r.hotel_name || r.hotel)));
+      var info = t('due') + month(r.month);
+      if (r.status === 'DELIVERED' && r.delivered_on) info += ' · ' + t('deliveredOn') + day(r.delivered_on);
+      else if (r.status === 'READY' && r.approved_at) info += ' · ' + t('approved') + day(r.approved_at);
+      else if (r.status === 'SIGNING' && r.created_at) info += ' · ' + t('inSign') + day(r.created_at);
+      a.appendChild(el('div', 'cq-t2', info));
+      z.appendChild(el('div', 'cq-amt', money(r.amount, r.currency)));
+      var pill = r.status === 'READY' && r.expected_from ? t('readyFrom') + day(r.expected_from) : t(r.status);
+      var pw = el('div'); pw.style.textAlign = en() ? 'right' : 'left';
+      pw.appendChild(el('span', 'cq-pill ' + r.status, pill)); z.appendChild(pw);
+      top.appendChild(a); top.appendChild(z); row.appendChild(top);
+      var bar = el('div', 'cq-bar'), lb = el('div', 'cq-lb');
+      ['SIGNING', 'READY', 'DELIVERED'].forEach(function (s, i) {
+        bar.appendChild(el('i', i < step[r.status] ? 'd' : ''));
+        lb.appendChild(el('div', s === r.status ? 'a' : '', t(s)));
+      });
+      row.appendChild(bar); row.appendChild(lb);
+      box.appendChild(row);
+    });
+    box.appendChild(el('div', 'cq-note', t('note')));
+  }
+
+  function load() {
+    if (!tok) { data = { err: t('expired'), expired: true }; show(); return; }
+    busy = true; show();
+    google.script.run
+      .withSuccessHandler(function (r) {
+        busy = false;
+        if (!r || !r.ok) {
+          data = { err: r && r.expired ? t('expired') : (r && r.msg ? r.msg : t('fail')), expired: !!(r && r.expired) };
+          if (r && r.expired) tok = '';
+        } else {
+          data = r; filt = 'ALL';
+        }
+        show();
+      })
+      .withFailureHandler(function (e) { busy = false; console.error('supCheques failed: ' + (e && e.message)); data = { err: t('fail') }; show(); })
+      .supCheques(tok);
+  }
+
+  // ---- menu + home tile ----
+  function open() {
+    document.body.classList.remove('sx-home-on', 'sx-stm-on');
+    document.body.classList.add('sx-chq-on');
+    side.querySelectorAll('.sx-nav').forEach(function (b) { b.classList.toggle('on', b === nChq); });
+    window.scrollTo(0, 0);
+    load();
+  }
+  function close() { document.body.classList.remove('sx-chq-on'); nChq.classList.remove('on'); }
+  nChq.disabled = false;
+  nChq.textContent = 'تتبع الشيكات';
+  nChq.onclick = open;
+  side.querySelectorAll('.sx-nav').forEach(function (b) { if (b !== nChq) b.addEventListener('click', close); });
+  var soon = document.querySelector('#sxHome .sx-tile.soon');
+  if (soon) {
+    var tileBtn = el('button', 'sx-tile'); tileBtn.type = 'button'; tileBtn.onclick = open;
+    while (soon.firstChild) tileBtn.appendChild(soon.firstChild);
+    var tag = tileBtn.querySelector('.sx-soon');
+    if (tag) { tag.className = 'sx-open'; tag.textContent = 'فتح'; }
+    soon.parentNode.replaceChild(tileBtn, soon);
+  } else console.error('initCheques: cheque tile not found on the home page');
+
+  // ---- session: the statement ticket also opens the cheques ----
+  var baseR = render;
+  render = function (r) { baseR(r); tok = r && typeof r.stmToken === 'string' ? r.stmToken : ''; data = null; close(); };
+  var back = $('backBtn');
+  if (back) back.addEventListener('click', function () { tok = ''; data = null; close(); box.textContent = ''; });
+  else console.error('initCheques: backBtn missing, logout will not clear the cheque page');
+  new MutationObserver(function () { if (document.body.classList.contains('sx-chq-on')) show(); })
+    .observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
 })();
 </script>
 </body>
