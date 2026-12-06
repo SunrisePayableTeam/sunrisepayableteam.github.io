@@ -170,7 +170,7 @@
       withSuccessHandler: function (f) { ok = f; return r; },
       withFailureHandler: function (f) { fail = f; return r; }
     };
-    ['getOptions', 'getNotices', 'changePassword', 'registerPrints', 'teamNotices', 'teamFind', 'teamLetter', 'supStatement'].forEach(function (fn) {
+    ['getOptions', 'getNotices', 'changePassword', 'registerPrints', 'teamNotices', 'teamFind', 'teamLetter', 'supStatement', 'supStatementAll'].forEach(function (fn) {
       r[fn] = function () {
         var args = Array.prototype.slice.call(arguments), S = ok, F = fail;
         fetch(API_URL, { method: 'POST', body: JSON.stringify({ fn: fn, args: args }), credentials: 'omit', redirect: 'follow' })
@@ -983,6 +983,7 @@ function initSupStm() {
     if (!/^[A-Z0-9&]{3,20}$/.test(c)) { say('يُرجى إدخال كود المورد كما هو مدوّن في كشف الحساب (مثال: C0AL0187).'); return; }
     call([c, '', ''], function (r) {
       code = c; av = r;
+      if (window.stmStampHint) window.stmStampHint(c, r.stamp);
       sHotel.textContent = '';
       r.hotels.forEach(function (h) { var o = el('option', '', h.name + ' (' + h.code + ')'); o.value = h.code; sHotel.appendChild(o); });
       fillPeriods();
@@ -1705,6 +1706,7 @@ function initStmPages() {
   if (!view || !bPrint || !msg || !pick || !bShow) { console.error('initStmPages: statement controls missing, pages not added'); return; }
 
   var tok = '', stamps = {}, mode = 'one';
+  window.stmStampHint = function (c, s) { if (typeof s === 'string' && s) stamps[c] = Promise.resolve(s); };   // the stamp already came with the hotel list
   function say(t) { msg.textContent = t || ''; msg.style.display = t ? 'block' : 'none'; }
   function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; }
   function logo() { var i = side && side.querySelector('.sx-logoL'); return i && i.src && i.style.display !== 'none' ? i.src : ''; }
@@ -1746,35 +1748,31 @@ function initStmPages() {
   bShow.addEventListener('click', function () { mode = 'one'; labels(); });
   labels();
 
+  function runAll(c) {
+    return new Promise(function (ok, bad) {
+      var r = google.script.run.withSuccessHandler(ok).withFailureHandler(function (e) { bad(new Error(e && e.message ? e.message : String(e))); });
+      r.supStatementAll(tok, c);
+    });
+  }
+  // all statements of the code in ONE server call (the server reads the sheet once)
   bAll.onclick = function () {
     var c = code();
     if (!tok) { say('انتهت صلاحية الجلسة. يُرجى تسجيل الدخول مرة أخرى.'); return; }
     if (!/^[A-Z0-9&]{3,20}$/.test(c)) { say('يُرجى إدخال كود المورد كما هو مدوّن في كشف الحساب (مثال: C0AL0187).'); return; }
     busy(true); say('جارٍ تحميل الكشوف...');
-    run([c, '', '']).then(function (r) {
-      if (!r || !r.ok) { var u = new Error('pick refused'); u.user = r && r.msg ? r.msg : 'حدث خطأ. يُرجى المحاولة مرة أخرى.'; throw u; }
-      stamps[c] = Promise.resolve(r.stamp || '');
-      var list = [];
-      r.hotels.forEach(function (h) { h.periods.slice().reverse().forEach(function (p) { list.push([h.code, p]); }); });
-      var docs = [], bad = 0, i = 0;
-      function next() {
-        if (i >= list.length) return Promise.resolve();
-        var it = list[i++];
-        return run([c, it[0], it[1]]).then(function (s) {
-          if (s && s.ok) docs.push(s);
-          else { bad++; console.error('initStmPages: ' + c + ' ' + it.join(' ') + ' refused: ' + (s && s.msg)); }
-        }, function (e) { bad++; console.error('initStmPages: ' + c + ' ' + it.join(' ') + ' failed: ' + e.message); }).then(next);
-      }
-      return next().then(function () {
-        view.textContent = '';
-        docs.forEach(function (s) {
-          try { view.appendChild(STMV.build(s, logo())); }
-          catch (e) { bad++; console.error('initStmPages build ' + s.hotel + ' ' + s.period + ': ' + e.message); }
-        });
-        mode = 'all'; labels();
-        bar.style.display = view.children.length ? '' : 'none';
-        say(bad ? 'تعذّر تحميل بعض الكشوف. يُرجى المحاولة مرة أخرى.' : '');
+    runAll(c).then(function (r) {
+      if (!r || !r.ok || !Array.isArray(r.statements)) { var u = new Error('all refused'); u.user = r && r.msg ? r.msg : 'حدث خطأ. يُرجى المحاولة مرة أخرى.'; throw u; }
+      if (r.stamp) stamps[c] = Promise.resolve(r.stamp);
+      var bad = Array.isArray(r.failed) ? r.failed.length : 0;
+      if (bad) console.error('initStmPages: ' + bad + ' statement(s) refused: ' + JSON.stringify(r.failed));
+      view.textContent = '';
+      r.statements.forEach(function (s) {
+        try { view.appendChild(STMV.build(s, logo())); }
+        catch (e) { bad++; console.error('initStmPages build ' + s.hotel + ' ' + s.period + ': ' + e.message); }
       });
+      mode = 'all'; labels();
+      bar.style.display = view.children.length ? '' : 'none';
+      say(bad ? 'تعذّر تحميل بعض الكشوف. يُرجى المحاولة مرة أخرى.' : (view.children.length ? '' : 'لا يوجد كشف حساب لهذا الكود على البوابة حاليًا.'));
     }).catch(function (e) {
       if (e.user) say(e.user);
       else { console.error('initStmPages show all: ' + e.message); say('تعذّر الاتصال بالخدمة. يُرجى المحاولة بعد قليل.'); }
@@ -1797,6 +1795,22 @@ function initStmPages() {
   };
 }
 initStmPages();
+/* ---------- LAYOUT v2 (06-12-2026): menu at the screen edge, language/theme at the other edge, footer at the bottom, bigger logo ---------- */
+(function () {
+  var s = document.createElement('style'); s.id = 'sxLayout2';
+  s.textContent = [
+    'body{display:flex !important;flex-direction:column;min-height:100vh}',
+    'body>.wrap{flex:1 0 auto;width:100%;box-sizing:border-box}',
+    '.sx-tools{max-width:none !important;width:100%;box-sizing:border-box;padding:12px 24px 0 !important}',
+    'body.sx-app .wrap{max-width:none !important;padding-inline:24px !important;grid-template-columns:240px minmax(0,1fr) !important}',
+    '.sx-foot{padding:14px 16px 12px !important}',
+    '.sx-logoL{width:170px !important;margin:8px auto 22px !important}',
+    '.sx-logoD{height:64px !important}',
+    '@media (max-width:820px){.sx-logoL{width:104px !important;margin:0 0 0 8px !important}body.sx-app .wrap{padding-inline:12px !important}}',
+    '@media print{body{display:block !important}}'
+  ].join('\n');
+  document.head.appendChild(s);
+})();
 </script>
 </body>
 </html>
