@@ -1306,7 +1306,7 @@ function initPortal() {
   }).observe(document.body, { subtree: true, childList: true, characterData: true });
 
   // ---- theme: no saved choice = dark sign-in page + light pages after login (current look) ----
-  var theme = load('sxTheme'); if (theme !== 'light' && theme !== 'dark') theme = '';
+  var theme = 'dark';                                                 // 06-12-2026: dark on every screen, light mode removed
   function looksDark() { return theme ? theme === 'dark' : document.body.classList.contains('sx-dark'); }
   function paintTheme() {
     document.documentElement.classList.toggle('th-dark', theme === 'dark');
@@ -1324,7 +1324,7 @@ function initPortal() {
   var tools = el('div', 'sx-tools no-print'); tools.setAttribute('data-noi18n', '');
   var bTheme = el('button', 'sx-tool'); bTheme.type = 'button';
   var bLang = el('button', 'sx-tool'); bLang.type = 'button';
-  tools.appendChild(bLang); tools.appendChild(bTheme);
+  tools.appendChild(bLang);                                           // theme button not shown (dark only)
   wrap.parentNode.insertBefore(tools, wrap);
   bLang.onclick = function () { lang = lang === 'en' ? 'ar' : 'en'; save('sxLang', lang); applyLang(); };
   bTheme.onclick = function () { theme = looksDark() ? 'light' : 'dark'; save('sxTheme', theme); paintTheme(); };
@@ -1810,6 +1810,40 @@ initStmPages();
     '@media print{body{display:block !important}}'
   ].join('\n');
   document.head.appendChild(s);
+})();
+/* ---------- LAYOUT v3 (06-12-2026): bigger logo, info card at the far edge, aligned from the title to the sign-in button ---------- */
+(function () {
+  var s = document.createElement('style'); s.id = 'sxLayout3';
+  s.textContent = [
+    '.sx-logoD{height:90px !important}',
+    'html.th-dark body.sx-dark .sx-tool{border-color:rgba(255,255,255,.16) !important}',
+    '@media (min-width:821px){',
+    '  body.sx-dark .wrap{max-width:none !important;padding-inline:24px !important}',
+    '  body.sx-dark #formArea.narrow{max-width:none !important}',
+    '  body.sx-dark .sx-row{max-width:none !important;margin:0 !important;grid-template-columns:380px minmax(0,1fr) !important;padding-inline-start:max(0px,calc(50% - 450px))}',
+    '  body.sx-dark .sx-steps{justify-self:end;width:min(440px,100%);box-sizing:border-box;display:flex;flex-direction:column}',
+    '  body.sx-dark .sx-safe{margin-top:auto}',
+    '}'
+  ].join('\n');
+  document.head.appendChild(s);
+
+  var row = document.querySelector('.sx-row'), col = document.querySelector('.sx-col'), steps = document.querySelector('.sx-steps');
+  var h1 = col && col.querySelector('h1'), go = $('go');
+  if (!row || !col || !steps || !h1 || !go) { console.error('sxLayout3: login elements missing, info card left in its old place'); return; }
+  function fit() {
+    if (window.innerWidth <= 820 || !document.body.classList.contains('sx-dark') || go.offsetParent === null) {
+      steps.style.marginTop = ''; steps.style.minHeight = ''; return;
+    }
+    var c = col.getBoundingClientRect(), t = h1.getBoundingClientRect(), b = go.getBoundingClientRect();
+    steps.style.marginTop = Math.max(0, Math.round(t.top - c.top)) + 'px';
+    steps.style.minHeight = Math.max(0, Math.round(b.bottom - t.top)) + 'px';
+  }
+  if (window.ResizeObserver) new ResizeObserver(fit).observe(col);
+  else console.warn('sxLayout3: ResizeObserver not supported, card aligned on window resize only');
+  window.addEventListener('resize', fit);
+  new MutationObserver(fit).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit, function (e) { console.warn('sxLayout3: fonts not ready (' + e + ')'); fit(); });
+  fit();
 })();
 </script>
 </body>
