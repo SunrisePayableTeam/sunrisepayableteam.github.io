@@ -792,94 +792,142 @@ function initSkin() {
   sync();
 }
 initSkin();
-/* ---------- STATEMENT VIEW v1: one supplier statement (screen + A4 print). Shared by the supplier page and the team page. ---------- */
+/* ---------- STATEMENT VIEW v2 (SUN "Account Allocation Listing" layout, English, LTR): one supplier statement (screen + A4 print).
+   Shared by the supplier page and the team page. Shows every line of the month: invoices, deductions and paid cheques. ---------- */
 var STMV = (function () {
   var MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+  var NAVY = '#1F2C8F', BAND = '#EAF6FB';
   function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined && txt !== null) e.textContent = txt; return e; }
+  function num(v, where) {
+    var n = Number(v);
+    if (v === null || v === undefined || v === '' || !isFinite(n)) throw new Error('STMV: amount missing or not a number (' + where + ': "' + v + '")');
+    return n;
+  }
   function money(v) {
     var n = Number(v);
     if (!isFinite(n)) { console.error('STMV.money: not a number "' + v + '"'); return '—'; }
     return n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
-  function period(p) {                                                     // 2026011 -> نوفمبر 2026
+  /** Signed base amount -> "1,234.00 C" (credit = we owe the supplier) or "1,234.00 D". */
+  function dc(n) { return money(Math.abs(n)) + (n < 0 ? ' D' : ' C'); }
+  function period(p) {                                                     // 2026011 -> نوفمبر 2026 (Arabic screens / drop-downs)
     var s = String(p || ''), m = Number(s.slice(5, 7));
     return /^20\d{2}0\d{2}$/.test(s) && m >= 1 && m <= 12 ? MONTHS[m - 1] + ' ' + s.slice(0, 4) : s;
   }
+  function sunPeriod(p) {                                                  // 2026011 -> 011/2026 (as printed by SUN)
+    var s = String(p || '');
+    return /^20\d{2}\d{3}$/.test(s) ? s.slice(4) + '/' + s.slice(0, 4) : s;
+  }
   function day(d) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(d || '')); return m ? m[3] + '/' + m[2] + '/' + m[1] : String(d || ''); }
+  /** Cheque / transfer lines are booked in SUN with a description starting "Payment" -> Paid. Everything else -> Not Allocated. */
+  function marker(desc) { return /^\s*payment\b/i.test(String(desc || '')) ? 'Paid' : 'Not Allocated'; }
 
   var css = [
-    '.stm-doc{background:#fff;border:1px solid #E2E5EA;border-radius:12px;padding:22px;color:#0D1018;font-family:"IBM Plex Sans Arabic",Tahoma,Arial,sans-serif}',
-    '.stm-hd{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;border-bottom:2px solid #0D1018;padding-bottom:12px;margin-bottom:14px;flex-wrap:wrap}',
-    '.stm-hd img{height:42px;filter:brightness(0);display:block;margin-bottom:6px}',
-    '.stm-hd h2{margin:0;font-size:20px;font-weight:600}.stm-hd .p{color:#4E5667;font-size:13px;margin-top:2px}',
-    '.stm-who{font-size:13px;line-height:1.8;text-align:left}.stm-who b{font-size:15px;font-weight:600}.stm-who bdi{direction:ltr}',
-    '.stm-sum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px}',
-    '.stm-sum div{border:1px solid #E2E5EA;border-radius:10px;padding:10px 12px}.stm-sum span{display:block;color:#4E5667;font-size:12px}',
-    '.stm-sum b{display:block;font-size:17px;font-weight:600;direction:ltr;text-align:right;white-space:nowrap}',
-    '.stm-sum .end{background:#0D1018;color:#fff;border-color:#0D1018}.stm-sum .end span{color:rgba(255,255,255,.7)}',
+    '.stm-doc{background:#fff;border:1px solid #E2E5EA;border-radius:12px;padding:22px;color:#000;font-family:Arial,Helvetica,"IBM Plex Sans Arabic",sans-serif;direction:ltr;text-align:left}',
+    '.stm-hd{margin:0}',
+    '.stm-top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;border-bottom:1px solid #000;padding-bottom:10px}',
+    '.stm-top img{height:40px;filter:brightness(0);display:block}',
+    '.stm-hd h2{margin:0;font-size:17px;font-weight:700;line-height:1.4}.stm-hd .p{font-size:17px;font-weight:700;line-height:1.4}',
+    '.stm-who{background:' + BAND + ';padding:10px 5px 6px;font-size:12px;line-height:1.35;margin:22px 0 0}',
+    '.stm-who div{display:flex;gap:8px}.stm-who span{color:' + NAVY + ';font-weight:700;min-width:120px}.stm-who bdi{direction:ltr}',
+    '.stm-who b{font-weight:400}',
     '.stm-tw{overflow-x:auto}',
-    '.stm-t{width:100%;border-collapse:collapse;font-size:12.5px}',
-    '.stm-t th{background:#F2F3F5;color:#4E5667;font-weight:500;padding:8px 6px;text-align:right;border-bottom:1px solid #E2E5EA;white-space:nowrap}',
-    '.stm-t td{padding:7px 6px;border:0 !important;border-bottom:1px solid #EEF0F3 !important;background:#fff !important;vertical-align:top;text-align:right !important}',
-    '.stm-t th{border:0;border-bottom:1px solid #E2E5EA !important}',
-    '.stm-t .n{direction:ltr;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}',
-    '.stm-t .d{white-space:nowrap}.stm-t .ds{min-width:180px}',
-    '.stm-t tr.op td,.stm-t tr.tt td{background:#F7F8FA !important;font-weight:600}',
-    '.stm-t tr.tt td{border-top:2px solid #0D1018 !important}',
-    '.stm-ft{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:12px;font-size:11.5px;color:#4E5667;line-height:1.7}',
-    '@media (max-width:700px){.stm-sum{grid-template-columns:1fr 1fr}.stm-doc{padding:14px}.stm-who{text-align:right}}',
-    '@media print{.stm-doc{border:0;border-radius:0;padding:0}.stm-sum .end,.stm-t th,.stm-t tr.op td,.stm-t tr.tt td{-webkit-print-color-adjust:exact;print-color-adjust:exact}',
+    '.stm-t{width:100%;border-collapse:collapse;font-size:11.5px;table-layout:fixed}',
+    '.stm-t col.c1{width:68px}.stm-t col.c2{width:92px}.stm-t col.c4{width:74px}.stm-t col.c5{width:52px}.stm-t col.c6{width:66px}.stm-t col.c7{width:104px}.stm-t col.c8{width:90px}',
+    '.stm-t th{background:' + BAND + ' !important;color:' + NAVY + ';font-weight:700;padding:2px 5px 6px;text-align:left;vertical-align:top;border:0 !important;line-height:1.2}',
+    '.stm-t td{padding:4px 5px;border:0 !important;background:#fff !important;vertical-align:top;text-align:left !important;line-height:1.3;overflow-wrap:anywhere}',
+    '.stm-t .n{text-align:right !important;white-space:nowrap;font-variant-numeric:tabular-nums}',
+    '.stm-t th.n{text-align:right !important}',
+    '.stm-t .d{white-space:nowrap}',
+    '.stm-t .ds bdi{unicode-bidi:plaintext}',
+    '.stm-t tr.op td{font-weight:700}',
+    '.stm-t tr.tt td{background:' + BAND + ' !important;padding:6px 5px}',
+    '.stm-t tr.tt.lst td{background:#fff !important}',
+    '.stm-t .k{color:' + NAVY + ';font-weight:700;text-align:right !important;white-space:nowrap}',
+    '.stm-t .b{font-weight:700}',
+    '.stm-ft{margin-top:14px;font-size:10.5px;color:#4E5667;line-height:1.6}',
+    '@media (max-width:700px){.stm-doc{padding:14px}.stm-t{min-width:700px}}',
+    '@media print{.stm-doc{border:0;border-radius:0;padding:0}.stm-who,.stm-t th,.stm-t tr.tt td{-webkit-print-color-adjust:exact;print-color-adjust:exact}',
     '  .stm-tw{overflow:visible}.stm-t{font-size:10.5px}.stm-t tr{break-inside:avoid}.stm-t thead{display:table-header-group}}'
   ].join('\n');
 
   function ensureCss() {
-    if (document.getElementById('stmvCss')) return;
-    var s = document.createElement('style'); s.id = 'stmvCss'; s.textContent = css; document.head.appendChild(s);
+    var s = document.getElementById('stmvCss');
+    if (!s) { s = document.createElement('style'); s.id = 'stmvCss'; document.head.appendChild(s); }
+    if (s.textContent !== css) s.textContent = css;
   }
 
-  /** s = server result of teamStatement / supStatement(step view). Returns the document element. */
+  /** s = server result of teamStatement / supStatement(step view). Returns the document element. Throws on bad data. */
   function build(s, logoSrc) {
     ensureCss();
     if (!s || !Array.isArray(s.lines)) throw new Error('STMV.build: statement data missing');
+    if (!s.code) throw new Error('STMV.build: supplier code missing');
+    var opening = num(s.opening, 'opening'), debit = num(s.debit, 'debit'), credit = num(s.credit, 'credit'), closing = num(s.closing, 'closing');
+
     var doc = el('div', 'stm-doc');
-    var hd = el('div', 'stm-hd'), left = el('div');
-    if (logoSrc) { var im = el('img'); im.src = logoSrc; im.alt = 'SUNRISE Resorts & Cruises'; left.appendChild(im); }
-    left.appendChild(el('h2', '', 'كشف حساب مورد'));
-    left.appendChild(el('div', 'p', 'عن شهر ' + period(s.period) + ' — ' + (s.hotel_name || s.hotel)));
+    var hd = el('div', 'stm-hd'), top = el('div', 'stm-top'), tl = el('div');
+    tl.appendChild(el('h2', '', s.hotel_name || s.hotel || ''));
+    tl.appendChild(el('div', 'p', 'Account Allocation Listing'));
+    top.appendChild(tl);
+    if (logoSrc) { var im = el('img'); im.src = logoSrc; im.alt = 'SUNRISE Resorts & Cruises'; top.appendChild(im); }
+    hd.appendChild(top);
     var who = el('div', 'stm-who');
-    who.appendChild(el('b', '', s.name || ''));
-    var c = el('div', '', 'كود المورد: '); var cb = el('bdi', '', s.code); c.appendChild(cb); who.appendChild(c);
-    who.appendChild(el('div', '', 'الفندق: ' + (s.hotel_name || s.hotel) + ' (' + s.hotel + ')'));
-    hd.appendChild(left); hd.appendChild(who); doc.appendChild(hd);
+    var r1 = el('div'); r1.appendChild(el('span', '', 'Account Code:')); r1.appendChild(el('bdi', '', s.code)); who.appendChild(r1);
+    var r2 = el('div'); r2.appendChild(el('span', '', 'Description:')); r2.appendChild(el('b', '', s.name || '')); who.appendChild(r2);
+    hd.appendChild(who);
+    doc.appendChild(hd);
 
-    var sum = el('div', 'stm-sum');
-    [['رصيد أول المدة', s.opening, ''], ['مدين (مدفوعات / خصومات)', s.debit, ''], ['دائن (فواتير)', s.credit, ''], ['الرصيد آخر المدة', s.closing, 'end']]
-      .forEach(function (k) { var b = el('div', k[2]); b.appendChild(el('span', '', k[0])); b.appendChild(el('b', '', money(k[1]))); sum.appendChild(b); });
-    doc.appendChild(sum);
-
-    var fx = s.lines.some(function (l) { return l.txn !== null && l.txn !== undefined; });
     var tw = el('div', 'stm-tw'), t = el('table', 'stm-t'), th = el('thead'), hr = el('tr');
-    ['التاريخ', 'المرجع', 'البيان', 'مدين', 'دائن', 'الرصيد'].concat(fx ? ['العملة'] : []).forEach(function (h) { hr.appendChild(el('th', '', h)); });
+    [['Transaction Date', ''], ['Transaction Reference', ''], ['Description', ''], ['Allocation Marker', ''], ['Journal Number', ''], ['Due Date', ''],
+     ['Transaction Amount', 'n'], ['Base Amount', 'n']].forEach(function (h) { hr.appendChild(el('th', h[1], h[0])); });
+    var cg = el('colgroup'); for (var k = 1; k <= 8; k++) cg.appendChild(el('col', 'c' + k)); t.appendChild(cg);
     th.appendChild(hr); t.appendChild(th);
     var tb = el('tbody');
-    function row(cls, cells) {
-      var tr = el('tr', cls);
-      cells.forEach(function (c) { tr.appendChild(el('td', c[1] || '', c[0])); });
+    function cell(tr, txt, cls, span) { var c = el('td', cls || '', txt); if (span) c.colSpan = span; tr.appendChild(c); return c; }
+
+    var op = el('tr', 'op');
+    cell(op, '', '', 2); cell(op, 'Opening Balance', 'ds', 4); cell(op, '', 'n'); cell(op, dc(opening), 'n');
+    tb.appendChild(op);
+
+    var cur = {};                                                            // net movement per transaction currency
+    s.lines.forEach(function (l, i) {
+      var dr = l.debit ? num(l.debit, 'line ' + (i + 1) + ' debit') : 0, cr = l.credit ? num(l.credit, 'line ' + (i + 1) + ' credit') : 0;
+      var base = cr - dr;                                                    // + = credit (C), - = debit (D)
+      var hasTxn = l.txn !== null && l.txn !== undefined && l.txn !== '';
+      var code = hasTxn ? String(l.cur || '').trim() : 'EGP';
+      if (hasTxn && !code) throw new Error('STMV.build: currency missing on line ' + (i + 1));
+      var amt = hasTxn ? Math.abs(num(l.txn, 'line ' + (i + 1) + ' txn')) : Math.abs(base);
+      cur[code] = (cur[code] || 0) + (base < 0 ? -amt : amt);
+      var tr = el('tr');
+      cell(tr, day(l.date), 'd');
+      cell(tr, l.ref, '');
+      var dsc = cell(tr, '', 'ds'); dsc.appendChild(el('bdi', '', l.desc));
+      cell(tr, marker(l.desc), 'd');
+      cell(tr, l.jn !== null && l.jn !== undefined ? String(l.jn) : '', 'd');
+      cell(tr, day(l.due || l.date), 'd');
+      cell(tr, money(amt) + ' ' + code, 'n');
+      cell(tr, dc(base), 'n');
       tb.appendChild(tr);
-    }
-    var pad = fx ? [['']] : [];
-    row('op', [['', 'd'], ['', ''], ['رصيد أول المدة', 'ds'], ['', 'n'], ['', 'n'], [money(s.opening), 'n']].concat(pad));
-    s.lines.forEach(function (l) {
-      row('', [[day(l.date), 'd'], [l.ref, 'd'], [l.desc, 'ds'], [l.debit ? money(l.debit) : '', 'n'], [l.credit ? money(l.credit) : '', 'n'], [money(l.balance), 'n']]
-        .concat(fx ? [[l.txn !== null && l.txn !== undefined ? l.cur + ' ' + money(l.txn) : '', 'n']] : []));
     });
-    row('tt', [['', 'd'], ['', ''], ['الإجمالي / الرصيد آخر المدة', 'ds'], [money(s.debit), 'n'], [money(s.credit), 'n'], [money(s.closing), 'n']].concat(pad));
+
+    var move = credit - debit;
+    var t1 = el('tr', 'tt');
+    cell(t1, '', '', 3); cell(t1, 'Accounting Period:', 'k', 2); cell(t1, sunPeriod(s.period), 'd'); cell(t1, 'Sub-Total:', 'k'); cell(t1, dc(move), 'n b');
+    tb.appendChild(t1);
+    var t2 = el('tr', 'tt');
+    cell(t2, '', '', 3); cell(t2, 'Account Code:', 'k', 2); cell(t2, s.code, 'd'); cell(t2, 'Total:', 'k'); cell(t2, dc(closing), 'n b');
+    tb.appendChild(t2);
+    var codes = Object.keys(cur); if (!codes.length) codes = ['EGP'];
+    codes.forEach(function (c, i) {
+      var tr = el('tr', 'tt lst');
+      cell(tr, '', '', 3); cell(tr, i ? '' : 'Transaction Currency Amount:', 'k', 3);
+      cell(tr, money(Math.abs(cur[c] || 0)) + ' ' + c, 'n'); cell(tr, i ? '' : dc(move), 'n');
+      tb.appendChild(tr);
+    });
     t.appendChild(tb); tw.appendChild(t); doc.appendChild(tw);
 
     var ft = el('div', 'stm-ft');
-    ft.appendChild(el('div', '', 'الرصيد الموجب = مبلغ مستحق لكم لدينا. المبالغ بالجنيه المصري (القيمة الأساسية في الدفاتر). للاستفسار: حسابات الفندق.'));
-    var now = new Date();
-    ft.appendChild(el('div', '', 'تاريخ الاستخراج: ' + ('0' + now.getDate()).slice(-2) + '/' + ('0' + (now.getMonth() + 1)).slice(-2) + '/' + now.getFullYear() + ' — SUNRISE Resorts & Cruises'));
+    ft.appendChild(el('div', '', 'C = amount due to you (credit). D = debit (payments / deductions). Amounts in EGP (Base Amount). Total = Opening Balance + Sub-Total. For enquiries please contact the hotel accounts.'));
     doc.appendChild(ft);
     return doc;
   }
@@ -1459,18 +1507,18 @@ var STMP = (function () {
     '.stm-mount > .stm-doc{display:none}',
     '.stm-sheets{display:flex;flex-direction:column;align-items:center;gap:18px;padding:4px 0 12px}',
     '.stm-sheet{background:#fff;padding:38px;box-shadow:0 2px 14px rgba(13,16,24,.14);flex:none;width:794px;height:1123px;box-sizing:border-box}',
-    '.stm-page{position:relative;width:718px;height:1047px;overflow:hidden;background:#fff;color:#0D1018;font-family:"IBM Plex Sans Arabic",Tahoma,Arial,sans-serif;direction:rtl;text-align:right}',
+    '.stm-page{position:relative;width:718px;height:1047px;overflow:hidden;background:#fff;color:#000;font-family:Arial,Helvetica,"IBM Plex Sans Arabic",sans-serif;direction:ltr;text-align:left}',
     '.stm-page .stm-doc{border:0 !important;border-radius:0 !important;padding:0 !important;background:#fff !important;margin:0 !important}',
     '.stm-page .stm-tw{overflow:visible}',
-    '.stm-page .stm-t{font-size:11px}.stm-page .stm-t .ds{min-width:0}',
-    '.stm-page .stm-t tr.tt td{border-top:2px solid #0D1018 !important}',
-    '.stm-cont{display:flex;justify-content:space-between;gap:10px;border-bottom:2px solid #0D1018;padding-bottom:8px;margin-bottom:10px;font-size:12px;color:#4E5667}',
+    '.stm-page .stm-t{font-size:10px}.stm-page .stm-t .ds{min-width:0}',
+    '.stm-cont{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid #000;padding-bottom:8px;margin-bottom:10px;font-size:12px;color:#4E5667}',
     '.stm-cont b{color:#0D1018;font-weight:600;font-size:13px}.stm-cont bdi{direction:ltr}',
-    '.stm-pf{position:absolute;left:0;right:0;bottom:0;height:' + FOOT + 'px;display:flex;justify-content:space-between;align-items:flex-end;border-top:1px solid #E2E5EA;font-size:11px;color:#4E5667}',
+    '.stm-pf{position:absolute;left:0;right:0;bottom:0;height:' + FOOT + 'px;display:flex;justify-content:space-between;align-items:flex-end;border-top:1px solid #000;font-size:11px;color:#000}',
+    '.stm-pf .pn{color:#1F2C8F}',
     '.stm-pf .pg{padding-bottom:6px;line-height:1.7}',
     '.stm-pf img{height:118px;width:auto;mix-blend-mode:multiply;display:block}',
     '@media print{.stm-sheets{display:block;padding:0}.stm-sheet{box-shadow:none;padding:0;width:auto;height:auto;break-after:page;page-break-after:always}',
-    '  .stm-sheet:last-child{break-after:auto;page-break-after:auto}.stm-page .stm-t th,.stm-page .stm-sum .end,.stm-page tr.op td,.stm-page tr.tt td{-webkit-print-color-adjust:exact;print-color-adjust:exact}}'
+    '  .stm-sheet:last-child{break-after:auto;page-break-after:auto}.stm-page .stm-t th,.stm-page .stm-who,.stm-page tr.op td,.stm-page tr.tt td{-webkit-print-color-adjust:exact;print-color-adjust:exact}}'
   ].join('\n');
 
   function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined && txt !== null) e.textContent = txt; return e; }
@@ -1516,12 +1564,13 @@ var STMP = (function () {
   function paginate(doc, stampUrl) {
     var hd = doc.querySelector('.stm-hd'), sum = doc.querySelector('.stm-sum'), tbl = doc.querySelector('.stm-t'), ft = doc.querySelector('.stm-ft');
     if (!hd || !tbl || !tbl.tHead || !tbl.tBodies[0]) throw new Error('STMP.paginate: statement parts missing');
-    var name = txt(doc, '.stm-who b'), code = txt(doc, '.stm-who bdi'), title = txt(doc, '.stm-hd h2'), sub = txt(doc, '.stm-hd .p');
+    var name = txt(doc, '.stm-who b'), code = txt(doc, '.stm-who bdi'), title = txt(doc, '.stm-hd .p'), sub = txt(doc, '.stm-hd h2');
     var rows = [].slice.call(tbl.tBodies[0].rows);
     var limit = PH - FOOT - 10;
     var stage = el('div', 'stm-sheets'); stage.setAttribute('style', 'position:absolute;left:-20000px;top:0;visibility:hidden'); stage.setAttribute('aria-hidden', 'true');
     document.body.appendChild(stage);
-    var pages = [];
+    var pages = [], now = new Date(), z2 = function (n) { return ('0' + n).slice(-2); };
+    var printed = z2(now.getDate()) + '/' + z2(now.getMonth() + 1) + '/' + now.getFullYear() + ' ' + z2(now.getHours()) + ':' + z2(now.getMinutes());
     try {
       var newPage = function (first) {
         var sh = el('div', 'stm-sheet'), pg = el('div', 'stm-page'), d = el('div', 'stm-doc');
@@ -1529,11 +1578,12 @@ var STMP = (function () {
         if (first) { d.appendChild(hd.cloneNode(true)); if (sum) d.appendChild(sum.cloneNode(true)); }
         else {
           var c = el('div', 'stm-cont'), a = el('div'), b = el('div');
-          a.appendChild(el('b', '', title + ' (تابع)')); a.appendChild(document.createTextNode(' — ' + sub));
+          a.appendChild(el('b', '', title + ' (cont.)')); a.appendChild(document.createTextNode(' — ' + sub));
           b.appendChild(document.createTextNode(name + ' — ')); b.appendChild(el('bdi', '', code));
           c.appendChild(a); c.appendChild(b); d.appendChild(c);
         }
         var tw = el('div', 'stm-tw'), t = el('table', tbl.className), tb = el('tbody');
+        var cg = tbl.querySelector('colgroup'); if (cg) t.appendChild(cg.cloneNode(true));
         t.appendChild(tbl.tHead.cloneNode(true)); t.appendChild(tb); tw.appendChild(t); d.appendChild(tw);
         var p = { sheet: sh, page: pg, doc: d, tbody: tb, rows: 0 };
         pages.push(p); return p;
@@ -1550,10 +1600,10 @@ var STMP = (function () {
       }
       pages.forEach(function (p, i) {
         var pf = el('div', 'stm-pf'), info = el('div', 'pg');
-        info.appendChild(el('div', '', 'صفحة ' + (i + 1) + ' من ' + pages.length));
-        var c = el('div', '', 'كود المورد: '); c.appendChild(el('bdi', '', code)); info.appendChild(c);
+        info.appendChild(el('div', '', printed));
+        var c = el('div', 'pn', 'Page: ' + (i + 1) + ' of ' + pages.length + '   |   Account Code: '); c.appendChild(el('bdi', '', code)); info.appendChild(c);
         pf.appendChild(info);
-        if (stampUrl) { var im = el('img'); im.alt = 'ختم الشركة'; im.src = stampUrl; pf.appendChild(im); }
+        if (stampUrl) { var im = el('img'); im.alt = 'Company stamp'; im.src = stampUrl; pf.appendChild(im); }
         p.page.appendChild(pf);
       });
     } finally {
@@ -1622,7 +1672,7 @@ var STMP = (function () {
     var a = document.getElementById('stmvCss'), b = document.getElementById('stmpCss');
     if (!a || !b) { w.close(); console.error('STMP.print: statement styles missing'); return 'تعذّر تجهيز الطباعة. يُرجى المحاولة مرة أخرى.'; }
     w.document.open();
-    w.document.write('<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>SUNRISE Resorts &amp; Cruises</title>' +
+    w.document.write('<!DOCTYPE html><html lang="en" dir="ltr"><head><meta charset="utf-8"><title>SUNRISE Resorts &amp; Cruises</title>' +
       '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap">' +
       '<style>@page{size:A4;margin:10mm}body{margin:0;background:#fff}</style></head><body></body></html>');
     w.document.close();
