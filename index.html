@@ -1233,7 +1233,11 @@ function initPortal() {
     'انتهت صلاحية الجلسة. يُرجى تسجيل الدخول مرة أخرى برقم التسجيل وكلمة المرور.': 'Your session has expired. Please sign in again with your registration number and password.',
     'هذا الكود غير مسجل على رقم تسجيلكم الضريبي. يُرجى مراجعة الكود أو التواصل مع حسابات الفندق.': 'This code is not registered to your tax registration number. Please check the code or contact the hotel accounts team.',
     'لا يوجد كشف حساب لهذا الكود على البوابة حاليًا.': 'There is no statement for this code on the portal yet.',
-    'لا يوجد كشف لهذا الكود في الفندق والشهر المحددين.': 'There is no statement for this code in the selected hotel and month.'
+    'لا يوجد كشف لهذا الكود في الفندق والشهر المحددين.': 'There is no statement for this code in the selected hotel and month.',
+    'كشوف حسابكم لدى فنادق المجموعة. اختر الفندق والشهر ثم اضغط «عرض الكشف».': 'Your account statements with the group hotels. Choose the hotel and month, then press "Show statement".',
+    'حساب المورد': 'Supplier account',
+    'جارٍ تحميل بيانات الحساب...': 'Loading your account...',
+    'لا يوجد كود مورد مسجل على رقم تسجيلكم الضريبي. يُرجى التواصل مع حسابات الفندق.': 'No supplier code is registered to your tax registration number. Please contact the hotel accounts team.'
   };
   var MONTHS_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
   var MONTHS_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -2189,6 +2193,71 @@ initStmPages();
   else console.error('initCheques: backBtn missing, logout will not clear the cheque page');
   new MutationObserver(function () { if (document.body.classList.contains('sx-chq-on')) show(); })
     .observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
+})();
+/* ---------- STATEMENT CODES v1 (06-12-2026): the supplier no longer types his SUN code; the codes come from his tax number (supCheques(token,'codes')) ---------- */
+(function () {
+  var box = $('sxStm'), inCode = $('stmCode');
+  if (!box || !inCode || typeof render !== 'function') { console.error('STM CODES: statement panel missing, the code field stays as it was'); return; }
+  var rows = box.querySelectorAll('.sx-stm-row'), r1 = rows[0], pick = rows[1];
+  var bGo = r1 && r1.querySelector('.go'), hint = box.querySelector('.sx-stm-box p'), msg = box.querySelector('.msg');
+  if (!r1 || !pick || !bGo || !hint || !msg) { console.error('STM CODES: statement controls missing, the code field stays as it was'); return; }
+  var tok = '', state = '';                                             // state: '' = not loaded yet, 'busy', 'ok'
+  function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; }
+  function say(t) { msg.textContent = t || ''; msg.style.display = t ? 'block' : 'none'; }
+
+  // the typed code is hidden; the input stays because the other statement blocks read the code from it
+  var oldHint = hint.textContent;
+  function typed(on) {                                                  // on = the old way (supplier types the code)
+    inCode.parentElement.style.display = on ? '' : 'none'; bGo.style.display = on ? '' : 'none';
+    hint.textContent = on ? oldHint : 'كشوف حسابكم لدى فنادق المجموعة. اختر الفندق والشهر ثم اضغط «عرض الكشف».';
+  }
+  typed(false);
+
+  // account list: shown only when the tax number has more than one SUN code
+  var fAcc = el('div', 'f'), lAcc = el('label', '', 'حساب المورد'), sAcc = el('select');
+  sAcc.id = 'stmAcc'; lAcc.htmlFor = 'stmAcc'; fAcc.style.display = 'none';
+  fAcc.appendChild(lAcc); fAcc.appendChild(sAcc); r1.insertBefore(fAcc, r1.firstChild);
+  function use(c) { inCode.value = c; bGo.click(); }                    // same path as typing the code + "عرض"
+  sAcc.onchange = function () { if (sAcc.value) use(sAcc.value); };
+
+  function clear() { state = ''; inCode.value = ''; sAcc.textContent = ''; fAcc.style.display = 'none'; typed(false); }
+  function load() {
+    if (!tok || state) return;
+    state = 'busy'; say('جارٍ تحميل بيانات الحساب...');
+    google.script.run
+      .withSuccessHandler(function (r) {
+        if (r && r.ok && !Array.isArray(r.codes)) {                    // server without the codes reply yet: keep the old way
+          console.error('STM CODES: server sent no code list - the code field is shown');
+          state = 'ok'; say(''); typed(true); return;
+        }
+        if (!r || !r.ok) {
+          state = ''; say(r && r.msg ? r.msg : 'حدث خطأ. يُرجى المحاولة مرة أخرى.');
+          if (r && (r.expired || r.locked)) tok = '';
+          return;
+        }
+        state = 'ok'; say('');
+        if (!r.codes.length) { say('لا يوجد كود مورد مسجل على رقم تسجيلكم الضريبي. يُرجى التواصل مع حسابات الفندق.'); return; }
+        sAcc.textContent = '';
+        r.codes.forEach(function (c) { var o = el('option', '', c); o.value = c; sAcc.appendChild(o); });
+        fAcc.style.display = r.codes.length > 1 ? '' : 'none';
+        use(r.codes[0]);
+      })
+      .withFailureHandler(function (e) { state = ''; console.error('supCheques codes failed: ' + (e && e.message)); say('تعذّر الاتصال بالخدمة. يُرجى المحاولة بعد قليل.'); })
+      .supCheques(tok, 'codes');
+  }
+
+  // session: the token comes with the login (same as the other statement blocks)
+  var base = render;
+  render = function (r) {
+    base(r); clear();
+    tok = r && typeof r.stmToken === 'string' ? r.stmToken : '';
+    if (document.body.classList.contains('sx-stm-on')) load();
+  };
+  var back = $('backBtn');
+  if (back) back.addEventListener('click', function () { tok = ''; clear(); }); else console.error('STM CODES: backBtn missing');
+  // load the codes the first time the statement page opens (menu item or home tile)
+  new MutationObserver(function () { if (document.body.classList.contains('sx-stm-on')) load(); })
+    .observe(document.body, { attributes: true, attributeFilter: ['class'] });
 })();
 </script>
 </body>
