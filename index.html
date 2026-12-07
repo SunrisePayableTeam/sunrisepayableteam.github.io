@@ -800,6 +800,11 @@ initSkin();
 var STMV = (function () {
   var MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
   var NAVY = '#1F2C8F', BAND = '#EAF6FB';
+  // English hotel names for the statement header (code -> name). Unknown code -> the name sent by the site.
+  var HOTEL_EN = { GBH: 'Sunrise Garden Beach', MPH: 'Sunrise Mamlouk Palace', CBH: 'Sunrise Crystal bay', HOH: 'Sunrise Holidays Resort',
+    RMH: 'Sunrise Royal Makadi', TRH: 'Sunrise Tucana Resort', SHH: 'Meraki Shedwan Resort', AJH: 'Sunrise Aqua Joy', GSH: 'Sunrise Alma Bay',
+    ARH: 'Sunrise Anjum Resort', CPH: 'Sunrise Alora Aqua Park', DRH: 'Sunrise Solara Aqua Park', RVH: 'Sunrise Serano Aqua Park',
+    LJH: 'Sunrise Azalea Aqua Park', CAH: 'Sunrise Cardina Resort', CBS: 'Sunrise Juman Resort', MBH: 'Sunrise Makadi Boutique' };
   function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined && txt !== null) e.textContent = txt; return e; }
   function num(v, where) {
     var n = Number(v);
@@ -869,7 +874,7 @@ var STMV = (function () {
 
     var doc = el('div', 'stm-doc');
     var hd = el('div', 'stm-hd'), top = el('div', 'stm-top'), tl = el('div');
-    tl.appendChild(el('h2', '', s.hotel_name || s.hotel || ''));
+    tl.appendChild(el('h2', '', HOTEL_EN[String(s.hotel || '').trim().toUpperCase()] || s.hotel_name || s.hotel || ''));
     tl.appendChild(el('div', 'p', 'Account Allocation Listing'));
     top.appendChild(tl);
     if (logoSrc) { var im = el('img'); im.src = logoSrc; im.alt = 'SUNRISE Resorts & Cruises'; top.appendChild(im); }
