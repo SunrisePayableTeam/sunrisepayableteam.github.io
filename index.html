@@ -103,12 +103,12 @@
       <div class="hint"><button type="button" class="linkbtn" id="teamLink">دخول فريق الحسابات</button></div>
     </div>
     <div class="card" id="teamCard" style="display:none">
-      <div class="t">فريق الحسابات - طباعة إشعارات مورد</div>
+      <div class="t">فريق الحسابات - فتح حساب مورد</div>
       <label for="tpw">كلمة مرور الفريق</label>
       <input id="tpw" type="password" autocomplete="off" maxlength="64">
-      <label for="ttax">رقم تسجيل المورد (9 أرقام)</label>
-      <input id="ttax" type="text" inputmode="numeric" autocomplete="off" maxlength="15">
-      <button class="go full" id="tgo">عرض إشعارات المورد</button>
+      <label for="ttax">كود المورد في SUN (مثال: C0AL0187)</label>
+      <input id="ttax" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" style="direction:ltr;text-align:right;text-transform:uppercase">
+      <button class="go full" id="tgo">فتح حساب المورد</button>
       <div class="msg" id="tmsg" role="alert"></div>
       <div class="hint"><button type="button" class="linkbtn" id="supLink">العودة إلى دخول الموردين</button></div>
     </div>
@@ -170,7 +170,7 @@
       withSuccessHandler: function (f) { ok = f; return r; },
       withFailureHandler: function (f) { fail = f; return r; }
     };
-    ['getOptions', 'getNotices', 'changePassword', 'registerPrints', 'teamNotices', 'teamFind', 'teamLetter', 'supStatement', 'supStatementAll', 'supCheques'].forEach(function (fn) {
+    ['getOptions', 'getNotices', 'changePassword', 'registerPrints', 'teamNotices', 'teamFind', 'teamLetter', 'supStatement', 'supStatementAll', 'supCheques', 'teamOpen'].forEach(function (fn) {
       r[fn] = function () {
         var args = Array.prototype.slice.call(arguments), S = ok, F = fail;
         fetch(API_URL, { method: 'POST', body: JSON.stringify({ fn: fn, args: args }), credentials: 'omit', redirect: 'follow' })
@@ -232,18 +232,19 @@
   });
   $('tgo').addEventListener('click', function () {
     showMsg('tmsg', '');
-    var pw = $('tpw').value, tax = $('ttax').value.trim();
-    if (!pw || !tax) { showMsg('tmsg', 'يُرجى إدخال كلمة مرور الفريق ورقم تسجيل المورد.'); return; }
+    var pw = $('tpw').value, code = $('ttax').value.trim().toUpperCase();
+    if (!pw || !code) { showMsg('tmsg', 'يُرجى إدخال كلمة مرور الفريق وكود المورد.'); return; }
+    if (!/^[A-Z0-9&]{3,20}$/.test(code)) { showMsg('tmsg', 'كود المورد غير صحيح. اكتبه كما هو في SUN (مثال: C0AL0187).'); return; }
     $('tgo').disabled = true;
     google.script.run
       .withSuccessHandler(function (r) {
         $('tgo').disabled = false;
         if (!r || !r.ok) { showMsg('tmsg', r && r.msg ? r.msg : 'حدث خطأ. يُرجى المحاولة مرة أخرى.'); return; }
-        $('ttax').value = '';                         // the team password stays for the next supplier, the tax no. does not
+        $('ttax').value = '';                         // the team password stays for the next supplier, the code does not
         render(r);
       })
-      .withFailureHandler(function () { $('tgo').disabled = false; showMsg('tmsg', 'تعذّر الاتصال بالخدمة. يُرجى المحاولة بعد قليل.'); })
-      .teamNotices(pw, tax);
+      .withFailureHandler(function (e) { $('tgo').disabled = false; console.error('teamOpen failed: ' + (e && e.message)); showMsg('tmsg', 'تعذّر الاتصال بالخدمة. يُرجى المحاولة بعد قليل.'); })
+      .teamOpen(pw, code);                            // team sign-in by SUN supplier code (server v29)
   });
 
   $('chg').addEventListener('click', function () {
@@ -383,8 +384,10 @@ function buildNotice(n) {
     data = r;
     var box = $('notices'), list = $('sumList');
     box.innerHTML = ''; list.innerHTML = '';
-    $('rSup').textContent = r.notices[0].supplierName + ' - ' + r.notices[0].supplierTax;
-    $('rCount').textContent = 'سنة ' + r.year + ': ' + r.notices.length + (r.notices.length === 1 ? ' إشعار' : ' إشعارات');
+    var n0 = r.notices[0] || { supplierName: r.supplierName || '', supplierTax: r.supplierTax || '' };   // no notices: name from the server
+    $('rSup').textContent = n0.supplierName + ' - ' + n0.supplierTax;
+    $('rCount').textContent = r.notices.length ? 'سنة ' + r.year + ': ' + r.notices.length + (r.notices.length === 1 ? ' إشعار' : ' إشعارات') : 'سنة ' + r.year + ': لا توجد إشعارات خصم';
+    $('printAll').disabled = !r.notices.length;
     r.notices.forEach(function (n, i) {
       var el = buildNotice(n); el.id = 'n' + i; box.appendChild(el);
       var row = document.createElement('div'); row.className = 'sumrow';
@@ -724,8 +727,8 @@ function initSkin() {
     return s.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
   function fillDash(r) {
-    if (!r || !r.notices || !r.notices.length) return;
-    var n0 = r.notices[0];
+    if (!r || !r.notices) return;
+    var n0 = r.notices[0] || { supplierName: r.supplierName || '', supplierTax: r.supplierTax || '' };
     hello.textContent = 'مرحبًا، ' + n0.supplierName;
     hsub.textContent = 'إشعارات الخصم تحت حساب الضريبة — سنة ' + r.year;
     who.textContent = '';
@@ -752,7 +755,7 @@ function initSkin() {
     if (letterBox.firstChild) letterBox.firstChild.style.display = 'none';
     letterBox.style.borderTop = '0'; letterBox.style.marginTop = '0'; letterBox.style.paddingTop = '0';
     var tabs = el('div'); tabs.className = 'sx-tabs'; tabs.setAttribute('role', 'tablist');
-    var tA = el('button', '', 'خطاب دخول مورد'), tB = el('button', '', 'إشعارات مورد');
+    var tA = el('button', '', 'خطاب دخول مورد'), tB = el('button', '', 'حساب مورد (بالكود)');
     [tA, tB].forEach(function (b) { b.type = 'button'; b.className = 'sx-tab'; b.setAttribute('role', 'tab'); tabs.appendChild(b); });
     notesBox.parentNode.insertBefore(tabs, notesBox);
     notesBox.parentNode.insertBefore(letterBox, notesBox);
@@ -761,7 +764,7 @@ function initSkin() {
       letterBox.style.display = letters ? '' : 'none'; notesBox.style.display = letters ? 'none' : '';
     };
     tA.onclick = function () { show(true); }; tB.onclick = function () { show(false); };
-    show(true);
+    show(false);                                                  // team opens a supplier by SUN code by default
   } else {
     console.error('initSkin: team elements missing, tabs not added');
   }
@@ -1136,7 +1139,7 @@ function initPortal() {
     base3(r);
     var supplier = nStm.style.display !== 'none';                       // only supplier logins carry a statement session
     nHome.style.display = supplier ? '' : 'none'; nChq.style.display = supplier ? '' : 'none';
-    if (supplier && r && r.notices && r.notices.length) { hHello.textContent = 'مرحبًا، ' + r.notices[0].supplierName; goHome(); }
+    if (supplier && r && r.notices) { hHello.textContent = 'مرحبًا، ' + (r.notices.length ? r.notices[0].supplierName : (r.supplierName || '')); goHome(); }
     else leaveHome();
   };
   var back = $('backBtn');
@@ -1177,7 +1180,10 @@ function initPortal() {
     'جارٍ التحقق...': 'Checking...',
     'عند الدخول لأول مرة: استخدم كلمة المرور المؤقتة الواردة في الخطاب، وسيُطلب منك تغييرها. في حال نسيان كلمة المرور يُرجى التواصل مع حسابات الفندق.': 'First sign-in: use the temporary password in your letter; you will be asked to change it. If you forget your password, please contact the hotel accounts team.',
     'دخول فريق الحسابات': 'Accounts team sign-in',
-    'فريق الحسابات - طباعة إشعارات مورد': 'Accounts team - supplier notices',
+    'فريق الحسابات - فتح حساب مورد': 'Accounts team - open a supplier account',
+    'كود المورد في SUN (مثال: C0AL0187)': 'Supplier SUN code (e.g. C0AL0187)',
+    'فتح حساب المورد': 'Open supplier account',
+    'حساب مورد (بالكود)': 'Supplier account (by code)',
     'كلمة مرور الفريق': 'Team password',
     'رقم تسجيل المورد (9 أرقام)': 'Supplier registration no. (9 digits)',
     'عرض إشعارات المورد': 'Show supplier notices',
@@ -2234,7 +2240,7 @@ initStmPages();
   render = function (r) {
     baseR(r);
     tok = r && typeof r.stmToken === 'string' ? r.stmToken : ''; data = null; popMsg = '';
-    var n0 = r && r.notices && r.notices[0];
+    var n0 = (r && r.notices && r.notices[0]) || (r && r.supplierName ? { supplierName: r.supplierName, supplierTax: r.supplierTax } : null);
     supName = n0 ? String(n0.supplierName || '') : ''; supTax = n0 ? String(n0.supplierTax || '') : '';
     close();
   };
@@ -2251,7 +2257,7 @@ initStmPages();
   var rows = box.querySelectorAll('.sx-stm-row'), r1 = rows[0], pick = rows[1];
   var bGo = r1 && r1.querySelector('.go'), hint = box.querySelector('.sx-stm-box p'), msg = box.querySelector('.msg');
   if (!r1 || !pick || !bGo || !hint || !msg) { console.error('STM CODES: statement controls missing, the code field stays as it was'); return; }
-  var tok = '', state = '';                                             // state: '' = not loaded yet, 'busy', 'ok'
+  var tok = '', state = '', pref = '';                                 // state: '' = not loaded yet, 'busy', 'ok'; pref = team code
   function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; }
   function say(t) { msg.textContent = t || ''; msg.style.display = t ? 'block' : 'none'; }
 
@@ -2290,7 +2296,8 @@ initStmPages();
         sAcc.textContent = '';
         r.codes.forEach(function (c) { var o = el('option', '', c); o.value = c; sAcc.appendChild(o); });
         fAcc.style.display = r.codes.length > 1 ? '' : 'none';
-        use(r.codes[0]);
+        var first = pref && r.codes.indexOf(pref) >= 0 ? pref : r.codes[0];   // team sign-in: the code that was typed
+        sAcc.value = first; use(first);
       })
       .withFailureHandler(function (e) { state = ''; console.error('supCheques codes failed: ' + (e && e.message)); say('تعذّر الاتصال بالخدمة. يُرجى المحاولة بعد قليل.'); })
       .supCheques(tok, 'codes');
@@ -2301,6 +2308,7 @@ initStmPages();
   render = function (r) {
     base(r); clear();
     tok = r && typeof r.stmToken === 'string' ? r.stmToken : '';
+    pref = r && typeof r.teamCode === 'string' ? r.teamCode : '';
     if (document.body.classList.contains('sx-stm-on')) load();
   };
   var back = $('backBtn');
