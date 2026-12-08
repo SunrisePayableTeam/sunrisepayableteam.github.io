@@ -2323,6 +2323,35 @@ initStmPages();
     .observe(document.body, { attributes: true, attributeFilter: ['class'] });
 })();
 </script>
+<script>
+/* ---------- SPEED v2 (08-12-2026): the server sends each picture (stamp / logo / signature) ONCE in r.__img
+   and '#IMG:<key>' inside every notice. Put the pictures back before anything draws the notices.
+   A reply without __img (older server) passes through untouched. ---------- */
+(function () {
+  var TAG = '[SPEED v2]';
+  if (typeof render !== 'function') { console.error(TAG + ' render() missing - pictures not unpacked'); return; }
+  function unpack(r) {
+    if (!r || !r.__img || !Array.isArray(r.notices)) return r;
+    r.notices.forEach(function (n) {
+      ['stamp', 'logo', 'signature'].forEach(function (f) {
+        var v = n[f];
+        if (typeof v !== 'string' || v.indexOf('#IMG:') !== 0) return;
+        var k = v.slice(5), img = r.__img[k];
+        if (typeof img !== 'string' || img.indexOf('data:image/') !== 0) {
+          console.error(TAG + ' ' + new Date().toISOString() + ' picture "' + k + '" missing for notice ' + n.ref + ' (' + f + ')');
+          n[f] = ''; return;
+        }
+        n[f] = img;
+      });
+    });
+    delete r.__img;
+    return r;
+  }
+  var prev = render;
+  render = function (r) { return prev(unpack(r)); };
+  window.sxUnpackImages = unpack;                              // for testing from the console
+})();
+</script>
 <!-- ============================================================================
      LOADING v1 — مؤشر تحميل لبوابة الموردين (08-12-2026)
      مكانه: قبل </body> مباشرة، بعد initPortal() — في index.html على GitHub وفي Embed صفحة Home على Sites.
