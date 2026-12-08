@@ -2567,6 +2567,23 @@ initStmPages();
       msg.textContent = t; msg.style.display = t ? 'block' : 'none';
       msg.style.borderColor = good ? '#3c8d5a' : ''; msg.style.color = good ? '#9fe0b4' : '';
     }
+    function openBox(t) { box.style.display = 'block'; say(t || ''); try { p1.focus(); } catch (e) { console.error(TAG + ' focus: ' + e.message); } }
+    // TEAMPW v2 (08-12-2026): first login with a temporary password -> the server answers mustChangeTeam -> open this box by itself
+    try {
+      var gs = window.google && window.google.script, d = gs && Object.getOwnPropertyDescriptor(gs, 'run');
+      if (d && d.get && d.configurable) {
+        Object.defineProperty(gs, 'run', { configurable: true, get: function () {
+          var r = d.get.call(gs), ws = r.withSuccessHandler;
+          r.withSuccessHandler = function (f) {
+            return ws.call(r, function (o) {
+              if (o && o.mustChangeTeam && card.style.display !== 'none') openBox(o.msg);
+              return f(o);
+            });
+          };
+          return r;
+        } });
+      } else { console.error(TAG + ' google.script.run is not a changeable getter - auto-open after first login is off'); }
+    } catch (e) { console.error(TAG + ' ' + new Date().toISOString() + ' run wrapper failed: ' + e.message); }
     lnk.addEventListener('click', function () { box.style.display = box.style.display === 'none' ? 'block' : 'none'; say(''); });
     go.addEventListener('click', function () {
       var cur = tpw.value, a = p1.value, b = p2.value;
