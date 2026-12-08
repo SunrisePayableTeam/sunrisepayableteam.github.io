@@ -3,6 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<script>/* SEC v1 (08-12-2026): anti-clickjacking. Only on the GitHub address; the Google Sites copy is framed on purpose. */
+(function () { try { if (location.hostname === 'sunrisepayableteam.github.io' && window.top !== window.self) {
+  document.documentElement.style.display = 'none'; window.top.location.href = location.href; } }
+  catch (e) { document.documentElement.style.display = 'none'; console.error('frame check: ' + e.message); } })();</script>
 <title>بوابة الموردين — SUNRISE Resorts &amp; Cruises</title>
 <!-- Century Gothic has NO Arabic letters and is not on phones: used where installed for Latin + digits;
      Questrial = free look-alike fallback; Tajawal draws the Arabic in the same geometric style -->
@@ -1513,6 +1517,10 @@ var STMP = (function () {
   var PW = 718, PH = 1047, FOOT = 132;              // A4 printable area at 96 dpi (190 x 277 mm); bottom band = stamp + page no.
   var LIB_PDF = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
   var LIB_IMG = 'https://cdnjs.cloudflare.com/ajax/libs/html-to-image/1.11.11/html-to-image.min.js';
+  // SEC v1 (08-12-2026): SRI fingerprints. If the CDN file is ever changed, the browser refuses to run it.
+  window.SX_LIB_SRI = window.SX_LIB_SRI || {};
+  window.SX_LIB_SRI[LIB_PDF] = 'sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk';
+  window.SX_LIB_SRI[LIB_IMG] = 'sha384-YAj4cGTKsNinHUzylwDJDDZEpC6gnqNubmrp9eerckq7+gwWjABe5s2plXl3uUKb';
   var FONT_CSS = 'https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap';
   var CSS = [
     '.stm-mount > .stm-doc{display:none}',
@@ -1700,7 +1708,9 @@ var STMP = (function () {
   function load(src) {
     if (libs[src]) return libs[src];
     libs[src] = new Promise(function (ok, bad) {
-      var s = document.createElement('script'); s.src = src; s.async = true;
+      var s = document.createElement('script'), sri = (window.SX_LIB_SRI || {})[src];
+      if (!sri) { bad(new Error('no SRI fingerprint for ' + src)); return; }   // SEC v1: only fingerprinted libraries run
+      s.integrity = sri; s.crossOrigin = 'anonymous'; s.src = src; s.async = true;
       s.onload = function () { ok(); };
       s.onerror = function () { delete libs[src]; bad(new Error('could not load ' + src)); };
       document.head.appendChild(s);
