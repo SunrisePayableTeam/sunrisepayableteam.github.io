@@ -174,7 +174,7 @@
       withSuccessHandler: function (f) { ok = f; return r; },
       withFailureHandler: function (f) { fail = f; return r; }
     };
-    ['getOptions', 'getNotices', 'changePassword', 'registerPrints', 'teamNotices', 'teamFind', 'teamLetter', 'supStatement', 'supStatementAll', 'supCheques', 'teamOpen'].forEach(function (fn) {
+    ['getOptions', 'getNotices', 'changePassword', 'registerPrints', 'teamNotices', 'teamFind', 'teamLetter', 'supStatement', 'supStatementAll', 'supCheques', 'teamOpen', 'teamChangePassword'].forEach(function (fn) {
       r[fn] = function () {
         var args = Array.prototype.slice.call(arguments), S = ok, F = fail;
         fetch(API_URL, { method: 'POST', body: JSON.stringify({ fn: fn, args: args }), credentials: 'omit', redirect: 'follow' })
@@ -2528,6 +2528,68 @@ initStmPages();
       throw e;                                              // the page's own failure handler still shows its message
     });
   };
+})();
+</script>
+<script>
+/* TEAMPW v1 (08-12-2026): each accounts-team member changes his own portal password (server: teamChangePassword).
+   Current password = the one typed in #tpw (M012-...). The new one is typed WITHOUT the M012- part. */
+(function () {
+  var TAG = '[TEAMPW]';
+  try {
+    var card = document.getElementById('teamCard'), tpw = document.getElementById('tpw');
+    if (!card || !tpw) { console.error(TAG + ' team card not found - change-password box not added'); return; }
+    var hintRow = document.getElementById('supLink') ? document.getElementById('supLink').parentNode : null;
+    function mk(tag, attrs, txt) {
+      var e = document.createElement(tag);
+      Object.keys(attrs || {}).forEach(function (k) { e.setAttribute(k, attrs[k]); });
+      if (txt !== undefined) e.textContent = txt;
+      return e;
+    }
+    var open = mk('div', { 'class': 'hint' });
+    var lnk = mk('button', { type: 'button', 'class': 'linkbtn', id: 'tcpOpen' }, 'تغيير كلمة المرور الخاصة بي');
+    open.appendChild(lnk);
+    var box = mk('div', { id: 'tcpBox', style: 'display:none;margin-top:10px;padding-top:10px;border-top:1px solid rgba(143,179,227,.35)' });
+    box.appendChild(mk('div', { style: 'font-size:12px;opacity:.8;margin-bottom:6px' },
+      'اكتب كلمة مرورك الحالية كاملة في خانة كلمة المرور بالأعلى، ثم الجديدة هنا من غير رقمك (مثال: لو رقمك M012 والجديدة Sun2026x، هتدخل بعد كده بـ M012-Sun2026x). من 8 إلى 40 حرف، فيها حروف وأرقام، من غير مسافات.'));
+    box.appendChild(mk('label', { 'for': 'tcp1' }, 'كلمة المرور الجديدة'));
+    var p1 = mk('input', { id: 'tcp1', type: 'password', autocomplete: 'new-password', maxlength: '40' });
+    box.appendChild(p1);
+    box.appendChild(mk('label', { 'for': 'tcp2' }, 'تأكيد كلمة المرور الجديدة'));
+    var p2 = mk('input', { id: 'tcp2', type: 'password', autocomplete: 'new-password', maxlength: '40' });
+    box.appendChild(p2);
+    var go = mk('button', { type: 'button', 'class': 'go full', id: 'tcpGo' }, 'حفظ كلمة المرور الجديدة');
+    box.appendChild(go);
+    var msg = mk('div', { 'class': 'msg', id: 'tcpMsg', role: 'alert' });
+    box.appendChild(msg);
+    card.insertBefore(open, hintRow);
+    card.insertBefore(box, hintRow);
+    function say(t, good) {
+      msg.textContent = t; msg.style.display = t ? 'block' : 'none';
+      msg.style.borderColor = good ? '#3c8d5a' : ''; msg.style.color = good ? '#9fe0b4' : '';
+    }
+    lnk.addEventListener('click', function () { box.style.display = box.style.display === 'none' ? 'block' : 'none'; say(''); });
+    go.addEventListener('click', function () {
+      var cur = tpw.value, a = p1.value, b = p2.value;
+      if (!/^\s*[Mm]\d{3}\s*-\s*\S{8,64}\s*$/.test(cur)) { say('اكتب كلمة مرورك الحالية كاملة في خانة كلمة المرور بالأعلى (مثال: M012-XXXXXXXXXX).'); return; }
+      if (!a || a !== b) { say('كلمة المرور الجديدة وتأكيدها غير متطابقين.'); return; }
+      go.disabled = true; say('');
+      google.script.run
+        .withSuccessHandler(function (r) {
+          go.disabled = false;
+          if (!r || !r.ok) { say(r && r.msg ? r.msg : 'تعذر تغيير كلمة المرور. يُرجى المحاولة مرة أخرى.'); return; }
+          p1.value = ''; p2.value = ''; tpw.value = '';
+          say(r.msg || 'تم تغيير كلمة المرور.', true);
+        })
+        .withFailureHandler(function (e) {
+          go.disabled = false;
+          console.error(TAG + ' ' + new Date().toISOString() + ' teamChangePassword failed: ' + (e && e.message));
+          say('تعذّر الاتصال بالخدمة. يُرجى المحاولة بعد قليل.');
+        })
+        .teamChangePassword(cur, a, b);
+    });
+  } catch (e) {
+    console.error(TAG + ' ' + new Date().toISOString() + ' setup failed: ' + e.name + ': ' + e.message);
+  }
 })();
 </script>
 </body>
