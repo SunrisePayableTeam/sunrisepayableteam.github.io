@@ -1944,14 +1944,14 @@ initStmPages();
   };
   var RULES = [[
     'يُرجى طباعة مستند الاستلام للشيك الجاهز وإحضاره عند الاستلام.',
-    'يُختم المستند بالختم الضريبي للشركة (المتضمن رقم التسجيل الضريبي)، في المكان المخصص أسفل يسار المستند.',
+    'يُختم المستند بالختم الضريبي للشركة (المتضمن رقم التسجيل الضريبي المكوّن من 9 أرقام)، في المكان المخصص أسفل يسار المستند.',
     'يجب أن يكون الختم أصليًا (ختمًا حيًّا)، ولا تُقبل الصور الملونة أو المطبوعة للختم.',
-    'مواعيد تسليم الشيكات: من الأحد إلى الخميس، من الساعة 1:00 حتى 3:00 مساءً طوال العام.'
+    'مواعيد تسليم الشيكات: من الأحد إلى الخميس، من الساعة 1:00 حتى 3:00 مساءً طوال العام، مع مراعاة الإجازات الرسمية.'
   ], [
     'Please print the receipt document for the ready cheque and bring it when collecting.',
-    'Stamp the document with the company tax stamp (showing the tax registration number), in the box at the bottom left of the document.',
+    'Stamp the document with the company tax stamp (showing the 9-digit tax registration number), in the box at the bottom left of the document.',
     'The stamp must be an original (wet) stamp. Colour copies or printed images of the stamp are not accepted.',
-    'Cheque collection hours: Sunday to Thursday, 1:00 to 3:00 pm, all year round.'
+    'Cheque collection hours: Sunday to Thursday, 1:00 to 3:00 pm, all year round, except official holidays.'
   ]];
   function en() { return document.documentElement.lang === 'en'; }
   function t(k) { return T[k][en() ? 1 : 0]; }
@@ -2008,7 +2008,7 @@ initStmPages();
     '.cq-act{display:flex;justify-content:flex-end}',
     '.cq-empty,.cq-msg{background:#141925;border:1px solid #262C3A;border-radius:12px;padding:18px;color:#A3AAB8;text-align:center}',
     '.cq-msg button{margin-top:10px}',
-    '.cq-rules{background:#141925;border:1px solid #262C3A;border-radius:12px;padding:14px 18px;margin-top:14px}',
+    '.cq-rules{background:#141925;border:1px solid #262C3A;border-radius:12px;padding:14px 18px;margin:0 0 14px}',
     '.cq-rules b{display:block;font-size:14px;font-weight:600;margin-bottom:6px}',
     '.cq-rules ul{margin:0;padding-inline-start:20px;color:#C9CED8;font-size:13px;line-height:1.9}',
     '.cq-rbtn{height:38px;padding:0 16px;font-size:13px;white-space:nowrap}',
@@ -2092,7 +2092,7 @@ initStmPages();
       '<div class="sec"><h4>مخالصة مالية</h4>السادة / <b>' + hotel + '</b><br>بالإشارة إلى مستحقات <b>' + mon + '</b>، نفيد سيادتكم علمًا بأننا قمنا بتحصيل ' +
         'المبلغ المستحق وقدره <b>' + amt + '</b>، ولا يحق لنا المطالبة بأي مبلغ يخص الفترة المذكورة.</div>' +
       '<div class="ft"><div class="ref" dir="ltr">Ref: ' + esc(r.hotel) + '-' + esc(r.cheque) + (supTax ? ' · Tax ' + esc(supTax) : '') + ' · printed ' + printed + '</div>' +
-        '<div class="st">الختم الضريبي (أصلي)</div></div>' +
+        '<div class="st"><span style="text-align:center;line-height:1.7">الختم الضريبي (أصلي)<br><small>يتضمن رقم التسجيل الضريبي (9 أرقام)</small></span></div></div>' +
     '</div>';
   }
   function printReceipts(list) {
@@ -2132,6 +2132,7 @@ initStmPages();
       box.appendChild(m); return;
     }
     if (data.updated_at) box.appendChild(el('div', 'cq-sub', t('updated') + day(data.updated_at) + ' ' + String(data.updated_at).slice(11, 16)));
+    box.appendChild(rulesBox());                                   // RULES v2: instructions first, before the cheques
     var rows = data.rows || [], sum = { SIGNING: {}, READY: {}, DELIVERED: {} }, cnt = { SIGNING: 0, READY: 0, DELIVERED: 0 };
     rows.forEach(function (r) {
       if (!cnt.hasOwnProperty(r.status)) { console.error('initCheques: unknown status ' + r.status); return; }
@@ -2146,7 +2147,7 @@ initStmPages();
       k.appendChild(c);
     });
     box.appendChild(k);
-    if (!rows.length) { box.appendChild(el('div', 'cq-empty', t('none'))); box.appendChild(rulesBox()); return; }
+    if (!rows.length) { box.appendChild(el('div', 'cq-empty', t('none'))); return; }
     if (popMsg) box.appendChild(el('div', 'cq-pop', popMsg));
     var ready = rows.filter(function (r) { return r.status === 'READY'; });
     if (ready.length > 1) {
@@ -2197,7 +2198,6 @@ initStmPages();
       row.appendChild(a); row.appendChild(tl); row.appendChild(z); row.appendChild(act);
       box.appendChild(row);
     });
-    box.appendChild(rulesBox());
   }
 
   function load() {
