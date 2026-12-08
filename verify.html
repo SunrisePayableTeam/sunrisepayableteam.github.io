@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>التحقق من إشعار الخصم — SUNRISE Resorts &amp; Cruises</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  /* VERIFY v1 (08-12-2026): reads the code from ?v= (printed QR) and checks it at once; manual entry stays as a fallback */
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Tajawal, Tahoma, Arial, sans-serif; background: #F3F5F9; color: #1B2333; }
+  .bar { background: #284876; color: #fff; padding: 18px 20px; text-align: center; }
+  .bar b { display: block; font-size: 20px; letter-spacing: .5px; }
+  .bar span { font-size: 13px; opacity: .85; }
+  .wrap { max-width: 560px; margin: 22px auto; padding: 0 16px; }
+  .card { background: #fff; border: 1px solid #D9DFEA; border-radius: 12px; padding: 20px; margin-bottom: 16px; }
+  h1 { font-size: 20px; margin: 0 0 6px; color: #284876; }
+  p { margin: 0 0 14px; font-size: 14px; line-height: 1.8; color: #4A5468; }
+  .row { display: flex; gap: 8px; }
+  input { flex: 1; height: 46px; border: 1px solid #C4CCDA; border-radius: 8px; padding: 0 12px; font-size: 16px; font-family: Consolas, monospace; direction: ltr; text-align: left; text-transform: uppercase; }
+  button { height: 46px; padding: 0 18px; border: 0; border-radius: 8px; background: #284876; color: #fff; font-size: 15px; font-family: inherit; cursor: pointer; }
+  button:disabled { opacity: .6; cursor: default; }
+  .res { display: none; border-radius: 12px; padding: 18px 20px; margin-bottom: 16px; border: 2px solid; }
+  .res.ok { display: block; background: #EEF8F1; border-color: #2E8B57; }
+  .res.bad { display: block; background: #FDEEEE; border-color: #C0392B; }
+  .res.wait { display: block; background: #fff; border-color: #C4CCDA; }
+  .res h2 { margin: 0 0 10px; font-size: 19px; }
+  .res.ok h2 { color: #2E8B57; } .res.bad h2 { color: #C0392B; } .res.wait h2 { color: #284876; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  td { padding: 7px 0; border-bottom: 1px solid rgba(0,0,0,.07); vertical-align: top; }
+  td:first-child { color: #4A5468; width: 42%; }
+  td:last-child { font-weight: 700; }
+  .ltr { direction: ltr; unicode-bidi: isolate; }
+  .note { font-size: 12.5px; color: #4A5468; line-height: 1.8; }
+</style>
+</head>
+<body>
+<div class="bar"><b>SUNRISE Resorts &amp; Cruises</b><span>التحقق من صحة إشعار الخصم تحت حساب الضريبة</span></div>
+<div class="wrap">
+  <div id="res" class="res" aria-live="polite"></div>
+  <div class="card">
+    <h1>كود التحقق</h1>
+    <p>عند مسح الـ QR المطبوع على الإشعار تظهر النتيجة تلقائيًا. ويمكن أيضًا كتابة كود التحقق المطبوع أسفل الإشعار.</p>
+    <div class="row">
+      <input id="code" maxlength="40" autocomplete="off" spellcheck="false" placeholder="RMH-2026-XXXXXXXXXX">
+      <button id="go" type="button">تحقق</button>
+    </div>
+  </div>
+  <div class="note">النتيجة تعرض البيانات المسجلة لدى الشركة لهذا الإشعار. يجب أن تطابق بيانات الإشعار الورقي (اسم المورد، رقم التسجيل، الإجمالي، المبلغ المخصوم). أي اختلاف يعني أن الإشعار غير صالح.</div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var API_URL = 'https://script.google.com/macros/s/AKfycbxk3fOU2oEa9KLs9KC_KHFII4-aw60UeCmW2kjDZHZmXx71SC1uh_s7oUPFWlcMT86j/exec';
+  var res = document.getElementById('res'), input = document.getElementById('code'), go = document.getElementById('go');
+  var CODE_RE = /^[A-Z]{3}-\d{4}-[0-9A-Z]{6,30}$/;            // hotel-year-HMAC, as printed on the notice
+
+  function clean(s) {                                         // Arabic-Indic digits -> Latin, drop spaces / direction marks
+    return String(s || '').replace(/[٠-٩]/g, function (d) { return String(d.charCodeAt(0) - 0x0660); })
+      .replace(/[۰-۹]/g, function (d) { return String(d.charCodeAt(0) - 0x06F0); })
+      .replace(/[\s‎‏]/g, '').toUpperCase().slice(0, 40);
+  }
+  function el(tag, text, cls) { var e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; }
+  function show(kind, title, rows, extra) {
+    res.className = 'res ' + kind; res.textContent = '';
+    res.appendChild(el('h2', title));
+    if (rows && rows.length) {
+      var t = el('table');
+      rows.forEach(function (r) {
+        var tr = el('tr'); tr.appendChild(el('td', r[0])); tr.appendChild(el('td', r[1] == null ? '' : String(r[1]), r[2] ? 'ltr' : ''));
+        t.appendChild(tr);
+      });
+      res.appendChild(t);
+    }
+    if (extra) res.appendChild(el('p', extra));
+    res.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function verify(raw) {
+    var code = clean(raw);
+    input.value = code;
+    if (!CODE_RE.test(code)) { show('bad', '✖ كود غير صحيح', null, 'الكود المكتوب ليس بالشكل المطبوع على الإشعار (مثال: RMH-2026-6A14D7BB2A). راجع الكود وحاول مرة أخرى.'); return; }
+    go.disabled = true;
+    show('wait', 'جارٍ التحقق...', [['كود التحقق', code, true]]);
+    fetch(API_URL, { method: 'POST', body: JSON.stringify({ fn: 'verifyApi', args: [code] }), credentials: 'omit', redirect: 'follow' })
+      .then(function (x) { if (!x.ok) throw new Error('HTTP ' + x.status); return x.json(); })
+      .then(function (o) {
+        if (!o || o.__error) throw new Error(o && o.__error ? o.__error : 'empty reply');
+        if (o.kind === 'ok' && o.row) {
+          var r = o.row;
+          show('ok', '✔ إشعار صحيح ومسجل لدى الشركة', [
+            ['كود التحقق', o.code, true], ['المورد', r.supplier], ['رقم التسجيل الضريبي', r.tax, true],
+            ['الجهة المصدرة', r.issuer], ['الفندق', r.hotels], ['السنة', r.year, true],
+            ['إجمالي التعامل', r.gross, true], ['إجمالي المبلغ المخصوم', r.deducted, true], ['تاريخ الإصدار', r.time, true]
+          ], 'قارن هذه البيانات ببيانات الإشعار الورقي.');
+        } else if (o.kind === 'tampered') {
+          show('bad', '✖ الإشعار غير صالح', [['كود التحقق', o.code, true]], 'بيانات هذا الكود لا تطابق السجلات. لا يُعتد بالإشعار، ويُرجى التواصل مع حسابات الفندق.');
+        } else if (o.kind === 'fail') {
+          show('bad', '✖ كود غير مسجل', [['كود التحقق', o.code, true]], 'هذا الكود غير مسجل لدى الشركة. لا يُعتد بالإشعار.');
+        } else if (o.kind === 'busy') {
+          show('bad', 'التحقق متوقف مؤقتًا', null, 'تم إيقاف التحقق مؤقتًا بسبب محاولات كثيرة. يُرجى المحاولة بعد قليل.');
+        } else {
+          show('bad', 'حدث خطأ فني', o.ref ? [['رقم مرجعي', o.ref, true]] : null, 'يُرجى المحاولة مرة أخرى، أو التواصل مع حسابات الفندق مع ذكر الرقم المرجعي.');
+        }
+      })
+      .catch(function (e) {
+        console.error('verify ' + code + ': ' + e.message);
+        show('bad', 'تعذّر الاتصال بخدمة التحقق', null, 'تأكد من الاتصال بالإنترنت ثم اضغط «تحقق» مرة أخرى.');
+      })
+      .then(function () { go.disabled = false; });
+  }
+
+  go.addEventListener('click', function () { verify(input.value); });
+  input.addEventListener('keydown', function (e) { if (e.key === 'Enter') verify(input.value); });
+  var v = new URLSearchParams(location.search).get('v');
+  if (v) verify(v);                                           // QR on the notice -> result straight away
+})();
+</script>
+</body>
+</html>
