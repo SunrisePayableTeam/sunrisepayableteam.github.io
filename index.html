@@ -2807,8 +2807,10 @@ initStmPages();
       '.sx-hc{border:1px solid rgba(128,140,160,.35);border-radius:12px;padding:12px;background:rgba(128,140,160,.06)}',
       '.sx-hc h4{margin:0 0 8px;font-size:14px;font-weight:600}',
       '.sx-hc .m{display:flex;flex-wrap:wrap;gap:6px}',
-      '.sx-hc .m button{border:0;border-radius:8px;padding:6px 10px;background:#284876;color:#fff;font:inherit;font-size:12px;cursor:pointer}',
-      '.sx-hc .m button.on{background:#8FB3E3;color:#0D1018}',
+      '.sx-hc .m button{border:1px solid #D5DAE3;border-radius:8px;padding:6px 10px;background:#fff;color:#0D1018;font:inherit;font-size:12px;cursor:pointer}',
+      '.sx-hc .m button:hover{border-color:#8FB3E3}',
+      '.sx-stm-kpis{margin:14px 0 0}',
+      '.sx-hc .m button.on{background:#8FB3E3;border-color:#8FB3E3;color:#0D1018}',
       '.sx-hc.off{opacity:.45}.sx-hc.off .none{font-size:12px}',
       '@media print{.sx-hc-grid{display:none !important}}'
     ].join('\n');
@@ -2817,6 +2819,20 @@ initStmPages();
     function mk(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; }
     var grid = mk('div', 'sx-hc-grid sx-stm-ctl');
     pick.parentNode.insertBefore(grid, pick.nextSibling);
+    // STM CARDS v2 (09-12-2026): totals above the cards, same cards as the notices page (.sx-kpis / .sx-kpi)
+    var kp = mk('div', 'sx-kpis sx-stm-kpis sx-stm-ctl'); kp.style.display = 'none';
+    pick.parentNode.insertBefore(kp, grid);
+    var hint = box.querySelector('.sx-stm-box p');
+    function money(n) { return Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+    function totals(s) {
+      kp.textContent = '';
+      if (!s || typeof s.hotels !== 'number') { kp.style.display = 'none'; if (s !== undefined) console.error(TAG + ' no totals from the server'); return; }
+      [['الفنادق المتعامل معها', String(s.hotels)], ['عدد الكشوف المتاحة', String(s.statements)],
+       ['آخر شهر', s.last ? STMV.period(s.last) : '-'], ['إجمالي الرصيد المستحق', money(s.balance)]].forEach(function (k) {
+        var c = mk('div', 'sx-kpi'); c.appendChild(mk('span', '', k[0])); c.appendChild(mk('b', '', k[1])); kp.appendChild(c);
+      });
+      kp.style.display = '';
+    }
 
     function choose(code, p, btn) {
       sHotel.value = code;
@@ -2828,6 +2844,8 @@ initStmPages();
     }
     function draw(o) {
       grid.textContent = '';
+      totals(o.summary);
+      if (hint) hint.textContent = 'اختر الشهر من كارت الفندق لعرض الكشف.';
       o.hotels.forEach(function (h) {
         var c = mk('div', 'sx-hc' + (h.periods.length ? '' : ' off'));
         c.appendChild(mk('h4', '', h.name));
@@ -2863,7 +2881,7 @@ initStmPages();
       return r;
     } });
     var back = $('backBtn');
-    if (back) back.addEventListener('click', function () { grid.textContent = ''; }); else console.error(TAG + ' backBtn missing');
+    if (back) back.addEventListener('click', function () { grid.textContent = ''; kp.textContent = ''; kp.style.display = 'none'; }); else console.error(TAG + ' backBtn missing');
   } catch (e) {
     console.error(TAG + ' ' + new Date().toISOString() + ' setup failed: ' + e.name + ': ' + e.message);
   }
