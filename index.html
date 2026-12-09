@@ -174,7 +174,7 @@
       withSuccessHandler: function (f) { ok = f; return r; },
       withFailureHandler: function (f) { fail = f; return r; }
     };
-    ['getOptions', 'getNotices', 'changePassword', 'registerPrints', 'teamNotices', 'teamFind', 'teamLetter', 'supStatement', 'supStatementAll', 'supCheques', 'teamOpen', 'teamChangePassword'].forEach(function (fn) {
+    ['getOptions', 'getNotices', 'changePassword', 'registerPrints', 'teamNotices', 'teamFind', 'teamLetter', 'supStatement', 'supStatementAll', 'supCheques', 'teamOpen', 'teamChangePassword', 'teamSearch'].forEach(function (fn) {
       r[fn] = function () {
         var args = Array.prototype.slice.call(arguments), S = ok, F = fail;
         fetch(API_URL, { method: 'POST', body: JSON.stringify({ fn: fn, args: args }), credentials: 'omit', redirect: 'follow' })
@@ -2604,6 +2604,266 @@ initStmPages();
         })
         .teamChangePassword(cur, a, b);
     });
+  } catch (e) {
+    console.error(TAG + ' ' + new Date().toISOString() + ' setup failed: ' + e.name + ': ' + e.message);
+  }
+})();
+</script>
+<script>
+/* TEAM HOME v1 (09-12-2026): accounts team -> password -> home with service cards -> search supplier (SUN code / name / tax no.)
+   -> open him straight on the chosen service. Server: teamSearch(pw, q) (q empty = password check), teamOpen(pw, code). */
+(function () {
+  var TAG = '[TEAMHOME]';
+  try {
+    var card = $('teamCard'), tpw = $('tpw'), ttax = $('ttax'), lq = $('lq'), supLink = $('supLink'), teamLink = $('teamLink');
+    var tabs = card && card.querySelector('.sx-tabs');
+    if (!card || !tpw || !ttax || !lq || !tabs || !supLink) { console.error(TAG + ' team elements missing - team home not added'); return; }
+    var lblPw = card.querySelector('label[for="tpw"]'), letterBox = lq.parentNode, notesBox = ttax.parentNode;
+    tabs.style.display = 'none'; notesBox.style.display = 'none'; letterBox.style.display = 'none';
+
+    var css = document.createElement('style'); css.id = 'sxTeamHome';
+    css.textContent = [
+      '#thHome .th-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:10px}',
+      '#thHome .th-card{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:14px;border:1px solid rgba(143,179,227,.35);border-radius:12px;background:rgba(143,179,227,.06);color:inherit;font:inherit;text-align:start;cursor:pointer;min-height:92px}',
+      '#thHome .th-card:hover{border-color:#8FB3E3}',
+      '#thHome .th-card b{font-size:15px}#thHome .th-card span{font-size:12px;opacity:.75;line-height:1.6}',
+      '#thHome .th-card[disabled]{opacity:.45;cursor:default}',
+      '.th-top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}',
+      '.th-top b{font-size:16px}',
+      '#thSearch .th-row{display:flex;gap:8px;margin-top:6px}#thSearch .th-row input{flex:1;min-width:0}',
+      '#thSearch .th-row .go{flex:none;padding:0 18px}',
+      '#thList{display:flex;flex-direction:column;gap:6px;margin-top:10px}',
+      '#thList button{display:flex;justify-content:space-between;gap:10px;width:100%;padding:10px 12px;border:1px solid rgba(143,179,227,.35);border-radius:10px;background:transparent;color:inherit;font:inherit;text-align:start;cursor:pointer}',
+      '#thList button:hover{border-color:#8FB3E3}#thList small{opacity:.7;direction:ltr;white-space:nowrap}'
+    ].join('\n');
+    document.head.appendChild(css);
+
+    function mk(tag, attrs, txt) {
+      var e = document.createElement(tag);
+      Object.keys(attrs || {}).forEach(function (k) { e.setAttribute(k, attrs[k]); });
+      if (txt !== undefined) e.textContent = txt;
+      return e;
+    }
+    function say(el, t) { el.textContent = t || ''; el.style.display = t ? 'block' : 'none'; }
+    function call(fn, args, ok, msgEl) {
+      var r = google.script.run
+        .withSuccessHandler(function (o) {
+          if (!o || !o.ok) { say(msgEl, o && o.msg ? o.msg : 'حدث خطأ. يُرجى المحاولة مرة أخرى.'); ok(null); return; }
+          ok(o);
+        })
+        .withFailureHandler(function (e) {
+          console.error(TAG + ' ' + new Date().toISOString() + ' ' + fn + ' failed: ' + (e && e.message));
+          say(msgEl, 'تعذّر الاتصال بالخدمة. يُرجى المحاولة بعد قليل.'); ok(null);
+        });
+      r[fn].apply(r, args);
+    }
+
+    // ---- 1) password ----
+    var bIn = mk('button', { type: 'button', 'class': 'go full', id: 'thLogin' }, 'دخول');
+    var inMsg = mk('div', { 'class': 'msg', id: 'thMsg', role: 'alert' });
+    tpw.parentNode.insertBefore(inMsg, tpw.nextSibling);
+    tpw.parentNode.insertBefore(bIn, tpw.nextSibling);
+
+    // ---- 2) home: service cards ----
+    var KINDS = [
+      { k: 'stm', t: 'كشف الحساب', d: 'حركة حساب المورد الشهرية مع كل فندق' },
+      { k: 'not', t: 'إشعارات الخصم', d: 'إشعارات الخصم تحت حساب الضريبة' },
+      { k: 'chq', t: 'تتبع الشيكات', d: 'حالة شيكات المورد ومستند الاستلام' },
+      { k: 'letter', t: 'خطاب دخول مورد', d: 'عرض أو إصدار خطاب الدخول للمورد' },
+      { k: 'manual', t: 'دليل الإجراءات', d: 'قريبًا', off: true }
+    ];
+    var home = mk('div', { id: 'thHome', style: 'display:none' });
+    var hTop = mk('div', { 'class': 'th-top' });
+    hTop.appendChild(mk('b', {}, 'اختر الخدمة'));
+    var bOut = mk('button', { type: 'button', 'class': 'linkbtn' }, 'خروج');
+    hTop.appendChild(bOut); home.appendChild(hTop);
+    var grid = mk('div', { 'class': 'th-grid' });
+    KINDS.forEach(function (x) {
+      var b = mk('button', { type: 'button', 'class': 'th-card', 'data-k': x.k });
+      if (x.off) b.setAttribute('disabled', '');
+      b.appendChild(mk('b', {}, x.t)); b.appendChild(mk('span', {}, x.d));
+      b.onclick = function () { pickKind(x); };
+      grid.appendChild(b);
+    });
+    home.appendChild(grid);
+
+    // ---- 3) search ----
+    var srch = mk('div', { id: 'thSearch', style: 'display:none' });
+    var sTop = mk('div', { 'class': 'th-top' }), sTitle = mk('b', {}, '');
+    var bHome = mk('button', { type: 'button', 'class': 'linkbtn' }, 'الرئيسية');
+    sTop.appendChild(sTitle); sTop.appendChild(bHome); srch.appendChild(sTop);
+    srch.appendChild(mk('label', { 'for': 'thQ' }, 'كود المورد في SUN، أو جزء من الاسم، أو رقم التسجيل الضريبي'));
+    var row = mk('div', { 'class': 'th-row' });
+    var q = mk('input', { id: 'thQ', type: 'text', autocomplete: 'off', maxlength: '60', spellcheck: 'false' });
+    var bFind = mk('button', { type: 'button', 'class': 'go' }, 'بحث');
+    row.appendChild(q); row.appendChild(bFind); srch.appendChild(row);
+    var sMsg = mk('div', { 'class': 'msg', role: 'alert' }); srch.appendChild(sMsg);
+    var list = mk('div', { id: 'thList' }); srch.appendChild(list);
+
+    // ---- letter: the existing letter tool, with a way back ----
+    var lTop = mk('div', { 'class': 'th-top', style: 'display:none' });
+    lTop.appendChild(mk('b', {}, 'خطاب دخول مورد'));
+    var bHome2 = mk('button', { type: 'button', 'class': 'linkbtn' }, 'الرئيسية');
+    lTop.appendChild(bHome2);
+    card.insertBefore(lTop, letterBox);
+
+    var hint = supLink.parentNode;
+    card.insertBefore(home, hint); card.insertBefore(srch, hint);
+    // the change-password link only makes sense before / right after signing in
+    var tcpOpen = $('tcpOpen'), tcpRow = tcpOpen ? tcpOpen.parentNode : null, tcpBox = $('tcpBox');
+
+    var kind = null;
+    function stage(s) {
+      var login = s === 'login';
+      [lblPw, tpw, bIn].forEach(function (e) { if (e) e.style.display = login ? '' : 'none'; });
+      if (!login) say(inMsg, '');
+      home.style.display = s === 'home' ? '' : 'none';
+      srch.style.display = s === 'search' ? '' : 'none';
+      letterBox.style.display = s === 'letter' ? '' : 'none'; lTop.style.display = s === 'letter' ? '' : 'none';
+      if (tcpRow) tcpRow.style.display = (login || s === 'home') ? '' : 'none';
+      if (tcpBox && !(login || s === 'home')) tcpBox.style.display = 'none';
+      card.setAttribute('data-stage', s);
+    }
+    function pickKind(x) {
+      if (x.off) return;
+      kind = x.k;
+      if (x.k === 'letter') { stage('letter'); if (lq) lq.focus(); return; }
+      sTitle.textContent = x.t; list.textContent = ''; say(sMsg, ''); q.value = '';
+      stage('search'); q.focus();
+    }
+    bIn.onclick = function () {
+      say(inMsg, '');
+      if (!tpw.value) { say(inMsg, 'يُرجى إدخال كلمة المرور الخاصة بك (مثال: M012-XXXXXXXXXX).'); return; }
+      bIn.disabled = true;
+      call('teamSearch', [tpw.value, ''], function (o) { bIn.disabled = false; if (o) stage('home'); }, inMsg);
+    };
+    tpw.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); bIn.click(); } });
+    bOut.onclick = function () { tpw.value = ''; kind = null; stage('login'); };
+    bHome.onclick = bHome2.onclick = function () { stage('home'); };
+
+    function find() {
+      say(sMsg, ''); list.textContent = '';
+      var t = q.value.trim();
+      if (t.length < 2) { say(sMsg, 'اكتب حرفين على الأقل من الاسم أو الكود، أو 3 أرقام من رقم التسجيل.'); return; }
+      bFind.disabled = true;
+      call('teamSearch', [tpw.value, t], function (o) {
+        bFind.disabled = false;
+        if (!o) return;
+        if (!o.suppliers.length) { say(sMsg, 'لا يوجد مورد بهذا البحث.'); return; }
+        if (o.total > o.suppliers.length) say(sMsg, 'النتائج كثيرة (' + o.total + '). تظهر أول ' + o.suppliers.length + ' فقط؛ اكتب بحثًا أدق.');
+        o.suppliers.forEach(function (s) {
+          var b = mk('button', { type: 'button' });
+          b.appendChild(mk('span', {}, s.name || s.code));
+          b.appendChild(mk('small', {}, s.code + (s.tax ? ' · ' + s.tax : '')));
+          b.onclick = function () { open(s.code, b); };
+          list.appendChild(b);
+        });
+      }, sMsg);
+    }
+    bFind.onclick = find;
+    q.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); find(); } });
+
+    var NAV = { stm: 'sxNavStm', not: 'sxNavNot', chq: 'sxNavChq' };
+    function open(code, btn) {
+      say(sMsg, '');
+      list.querySelectorAll('button').forEach(function (x) { x.disabled = true; });
+      var want = kind;
+      call('teamOpen', [tpw.value, code], function (o) {
+        list.querySelectorAll('button').forEach(function (x) { x.disabled = false; });
+        if (!o) return;
+        ttax.value = '';
+        render(o);                                       // same path as before: the supplier's own pages
+        setTimeout(function () {
+          var b = $(NAV[want]);
+          if (b && !b.disabled && b.style.display !== 'none') b.click();
+          else if (want !== 'not') console.warn(TAG + ' ' + want + ' is not available for ' + code + ' - stayed on the first page');
+        }, 60);
+      }, sMsg);
+    }
+
+    // back to the supplier login clears the team session (the old handler clears the password)
+    supLink.addEventListener('click', function () { kind = null; stage('login'); });
+    if (teamLink) teamLink.addEventListener('click', function () { stage(tpw.value ? 'home' : 'login'); });
+    stage('login');
+  } catch (e) {
+    console.error(TAG + ' ' + new Date().toISOString() + ' setup failed: ' + e.name + ': ' + e.message);
+  }
+})();
+</script>
+<script>
+/* STM CARDS v1 (09-12-2026): statement page shows one card per hotel (owner's order) with its months; a hotel with no
+   movement shows as a dim card. Uses the same hidden hotel/month lists + "عرض الكشف", so print/PDF/show-all stay as they were. */
+(function () {
+  var TAG = '[STMCARDS]';
+  try {
+    var box = $('sxStm'), sHotel = $('stmHotel'), sPer = $('stmPer'), inCode = $('stmCode');
+    var rows = box ? box.querySelectorAll('.sx-stm-row') : [], pick = rows[1], bShow = pick ? pick.querySelector('.go') : null;
+    if (!box || !sHotel || !sPer || !inCode || !pick || !bShow || typeof STMV === 'undefined') { console.error(TAG + ' statement controls missing - cards not added'); return; }
+    sHotel.parentNode.style.display = 'none'; sPer.parentNode.style.display = 'none'; bShow.style.display = 'none';
+
+    var css = document.createElement('style'); css.id = 'sxStmCards';
+    css.textContent = [
+      '.sx-hc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;margin-top:12px}',
+      '.sx-hc{border:1px solid rgba(128,140,160,.35);border-radius:12px;padding:12px;background:rgba(128,140,160,.06)}',
+      '.sx-hc h4{margin:0 0 8px;font-size:14px;font-weight:600}',
+      '.sx-hc .m{display:flex;flex-wrap:wrap;gap:6px}',
+      '.sx-hc .m button{border:0;border-radius:8px;padding:6px 10px;background:#284876;color:#fff;font:inherit;font-size:12px;cursor:pointer}',
+      '.sx-hc .m button.on{background:#8FB3E3;color:#0D1018}',
+      '.sx-hc.off{opacity:.45}.sx-hc.off .none{font-size:12px}',
+      '@media print{.sx-hc-grid{display:none !important}}'
+    ].join('\n');
+    document.head.appendChild(css);
+
+    function mk(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; }
+    var grid = mk('div', 'sx-hc-grid sx-stm-ctl');
+    pick.parentNode.insertBefore(grid, pick.nextSibling);
+
+    function choose(code, p, btn) {
+      sHotel.value = code;
+      if (typeof sHotel.onchange === 'function') sHotel.onchange();
+      sPer.value = p;
+      if (sHotel.value !== code || sPer.value !== p) { console.error(TAG + ' could not select ' + code + ' ' + p); return; }
+      grid.querySelectorAll('.m button').forEach(function (x) { x.classList.toggle('on', x === btn); });
+      bShow.click();
+    }
+    function draw(o) {
+      grid.textContent = '';
+      o.hotels.forEach(function (h) {
+        var c = mk('div', 'sx-hc' + (h.periods.length ? '' : ' off'));
+        c.appendChild(mk('h4', '', h.name));
+        if (h.periods.length) {
+          var m = mk('div', 'm');
+          h.periods.slice().reverse().forEach(function (p) {
+            var b = mk('button', '', STMV.period(p)); b.type = 'button';
+            b.onclick = function () { choose(h.code, p, b); };
+            m.appendChild(b);
+          });
+          c.appendChild(m);
+        } else {
+          c.appendChild(mk('span', 'none', 'لا توجد حركات'));
+        }
+        grid.appendChild(c);
+      });
+    }
+
+    // the hotel list arrives with the "pick" reply of supStatement: draw the cards right after the page fills its lists
+    var gs = window.google && window.google.script, d = gs && Object.getOwnPropertyDescriptor(gs, 'run');
+    if (!(d && d.get && d.configurable)) { console.error(TAG + ' google.script.run is not a changeable getter - cards not added'); return; }
+    Object.defineProperty(gs, 'run', { configurable: true, get: function () {
+      var r = d.get.call(gs), ws = r.withSuccessHandler;
+      r.withSuccessHandler = function (f) {
+        return ws.call(r, function (o) {
+          var res = f(o);
+          try {
+            if (o && o.ok && o.step === 'pick' && Array.isArray(o.hotels) && String(o.code || '') === inCode.value.trim().toUpperCase()) draw(o);
+          } catch (e) { console.error(TAG + ' ' + new Date().toISOString() + ' draw failed: ' + e.message); }
+          return res;
+        });
+      };
+      return r;
+    } });
+    var back = $('backBtn');
+    if (back) back.addEventListener('click', function () { grid.textContent = ''; }); else console.error(TAG + ' backBtn missing');
   } catch (e) {
     console.error(TAG + ' ' + new Date().toISOString() + ' setup failed: ' + e.name + ': ' + e.message);
   }
