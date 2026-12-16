@@ -94,7 +94,7 @@
   function verify(raw) {
     var code = clean(raw);
     input.value = code;
-    if (!CODE_RE.test(code)) { show('bad', '✖ كود غير صحيح', null, 'الكود المكتوب ليس بالشكل المطبوع على الإشعار (مثال: RMH-2026-6A14D7BB2A). راجع الكود وحاول مرة أخرى.'); return; }
+    if (!CODE_RE.test(code)) { show('bad', '✖ كود غير صحيح', null, 'الكود المكتوب ليس بالشكل المطبوع على الإشعار (مثال: RMH-2026-1A2B3C4D5E). راجع الكود وحاول مرة أخرى.'); return; }
     go.disabled = true;
     show('wait', 'جارٍ التحقق...', [['كود التحقق', code, true]]);
     fetch(API_URL, { method: 'POST', body: JSON.stringify({ fn: 'verifyApi', args: [code] }), credentials: 'omit', redirect: 'follow' })

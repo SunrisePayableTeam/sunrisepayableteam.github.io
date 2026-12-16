@@ -1,0 +1,43 @@
+# This repository is PUBLIC (GitHub Pages). Only the site files belong here:
+#   index.html, verify.html, .gitignore
+# Everything below must never be pushed by mistake.
+
+# Apps Script server code and exports (clasp, editor exports)
+*.gs
+*.json
+.clasp*
+.claspignore
+
+# secrets / local settings
+.env
+.env.*
+*.key
+*.pem
+.claude/
+.vscode/
+.idea/
+
+# office files and data exports (supplier data)
+*.xls
+*.xlsx
+*.xlsm
+*.csv
+*.tsv
+*.pdf
+*.bas
+
+# audit / backup leftovers
+*.bundle
+*.bak
+*.tmp
+_backup*/
+*-AUDIT-*.md
+MANIFEST.md
+deployment-notes.md
+
+# OS / editor junk
+Thumbs.db
+desktop.ini
+.DS_Store
+*~
+node_modules/

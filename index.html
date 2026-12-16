@@ -110,7 +110,7 @@
       <div class="t">فريق الحسابات - فتح حساب مورد</div>
       <label for="tpw">كلمة مرور الفريق</label>
       <input id="tpw" type="password" autocomplete="off" maxlength="64">
-      <label for="ttax">كود المورد في SUN (مثال: C0AL0187)</label>
+      <label for="ttax">كود المورد في SUN (مثال: C0AB1234)</label>
       <input id="ttax" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" style="direction:ltr;text-align:right;text-transform:uppercase">
       <button class="go full" id="tgo">فتح حساب المورد</button>
       <div class="msg" id="tmsg" role="alert"></div>
@@ -238,7 +238,7 @@
     showMsg('tmsg', '');
     var pw = $('tpw').value, code = $('ttax').value.trim().toUpperCase();
     if (!pw || !code) { showMsg('tmsg', 'يُرجى إدخال كلمة مرور الفريق وكود المورد.'); return; }
-    if (!/^[A-Z0-9&]{3,20}$/.test(code)) { showMsg('tmsg', 'كود المورد غير صحيح. اكتبه كما هو في SUN (مثال: C0AL0187).'); return; }
+    if (!/^[A-Z0-9&]{3,20}$/.test(code)) { showMsg('tmsg', 'كود المورد غير صحيح. اكتبه كما هو في SUN (مثال: C0AB1234).'); return; }
     $('tgo').disabled = true;
     google.script.run
       .withSuccessHandler(function (r) {
@@ -975,7 +975,7 @@ function initSupStm() {
   var box = el('section'); box.id = 'sxStm';
   var ask = el('div', 'sx-stm-box sx-stm-ctl');
   ask.appendChild(el('h3', '', 'كشف الحساب الشهري'));
-  ask.appendChild(el('p', '', 'أدخل كود المورد الخاص بكم في دفاتر الفندق (مثال: C0AL0187). يجب أن يكون الكود مسجلًا على رقم تسجيلكم الضريبي.'));
+  ask.appendChild(el('p', '', 'أدخل كود المورد الخاص بكم في دفاتر الفندق (مثال: C0AB1234). يجب أن يكون الكود مسجلًا على رقم تسجيلكم الضريبي.'));
   var r1 = el('div', 'sx-stm-row'), f1 = el('div', 'f');
   var lc = el('label', '', 'كود المورد'); lc.htmlFor = 'stmCode';
   var inCode = el('input'); inCode.id = 'stmCode'; inCode.maxLength = 20; inCode.autocomplete = 'off'; inCode.spellcheck = false;
@@ -1040,7 +1040,7 @@ function initSupStm() {
   function find() {
     say(''); view.textContent = ''; bar.style.display = 'none'; pick.style.display = 'none';
     var c = inCode.value.trim().toUpperCase();
-    if (!/^[A-Z0-9&]{3,20}$/.test(c)) { say('يُرجى إدخال كود المورد كما هو مدوّن في كشف الحساب (مثال: C0AL0187).'); return; }
+    if (!/^[A-Z0-9&]{3,20}$/.test(c)) { say('يُرجى إدخال كود المورد كما هو مدوّن في كشف الحساب (مثال: C0AB1234).'); return; }
     call([c, '', ''], function (r) {
       code = c; av = r;
       if (window.stmStampHint) window.stmStampHint(c, r.stamp);
@@ -1170,7 +1170,7 @@ function initPortal() {
     'المورد ده دخل قبل كده وغيّر كلمة المرور، فمش هتظهر. لو نسيها اصدر له كلمة مرور جديدة (القديمة هتبطل تشتغل).': 'سبق لهذا المورد تسجيل الدخول وتغيير كلمة المرور، لذا لا يمكن عرضها. في حال نسيانها يمكن إصدار كلمة مرور جديدة، وستتوقف القديمة عن العمل.',
     'انتهت صلاحية الدخول. ارجع وادخل برقم التسجيل وكلمة المرور تاني.': 'انتهت صلاحية الجلسة. يُرجى تسجيل الدخول مرة أخرى برقم التسجيل وكلمة المرور.',
     'الكود ده مش مسجل على رقم تسجيلك الضريبي. راجع الكود أو تواصل مع حسابات الفندق.': 'هذا الكود غير مسجل على رقم تسجيلكم الضريبي. يُرجى مراجعة الكود أو التواصل مع حسابات الفندق.',
-    'اكتب كود المورد زي ما هو مكتوب في كشف الحساب (مثال: C0AL0187).': 'يُرجى إدخال كود المورد كما هو مدوّن في كشف الحساب (مثال: C0AL0187).',
+    'اكتب كود المورد زي ما هو مكتوب في كشف الحساب (مثال: C0AB1234).': 'يُرجى إدخال كود المورد كما هو مدوّن في كشف الحساب (مثال: C0AB1234).',
     'اختار الفندق والشهر.': 'يُرجى اختيار الفندق والشهر.',
     'مفيش كشف حساب للكود ده على الموقع حاليًا.': 'لا يوجد كشف حساب لهذا الكود على البوابة حاليًا.',
     'مفيش كشف للكود ده في الفندق والشهر دول.': 'لا يوجد كشف لهذا الكود في الفندق والشهر المحددين.'
@@ -1190,7 +1190,7 @@ function initPortal() {
     'عند الدخول لأول مرة: استخدم كلمة المرور المؤقتة الواردة في الخطاب، وسيُطلب منك تغييرها. في حال نسيان كلمة المرور يُرجى التواصل مع حسابات الفندق.': 'First sign-in: use the temporary password in your letter; you will be asked to change it. If you forget your password, please contact the hotel accounts team.',
     'دخول فريق الحسابات': 'Accounts team sign-in',
     'فريق الحسابات - فتح حساب مورد': 'Accounts team - open a supplier account',
-    'كود المورد في SUN (مثال: C0AL0187)': 'Supplier SUN code (e.g. C0AL0187)',
+    'كود المورد في SUN (مثال: C0AB1234)': 'Supplier SUN code (e.g. C0AB1234)',
     'فتح حساب المورد': 'Open supplier account',
     'حساب مورد (بالكود)': 'Supplier account (by code)',
     'كلمة مرور الفريق': 'Team password',
@@ -1251,14 +1251,14 @@ function initPortal() {
     'خطاب دخول مورد': 'Supplier login letter',
     'إشعارات مورد': 'Supplier notices',
     'كشف الحساب': 'Account statement',
-    'أدخل كود المورد الخاص بكم في دفاتر الفندق (مثال: C0AL0187). يجب أن يكون الكود مسجلًا على رقم تسجيلكم الضريبي.': 'Enter your supplier code as it appears in the hotel books (e.g. C0AL0187). The code must be registered to your tax registration number.',
+    'أدخل كود المورد الخاص بكم في دفاتر الفندق (مثال: C0AB1234). يجب أن يكون الكود مسجلًا على رقم تسجيلكم الضريبي.': 'Enter your supplier code as it appears in the hotel books (e.g. C0AB1234). The code must be registered to your tax registration number.',
     'كود المورد': 'Supplier code',
     'عرض': 'Show',
     'الفندق': 'Hotel',
     'الشهر': 'Month',
     'عرض الكشف': 'Show statement',
     'انتهت صلاحية الجلسة. يُرجى تسجيل الدخول مرة أخرى.': 'Your session has expired. Please sign in again.',
-    'يُرجى إدخال كود المورد كما هو مدوّن في كشف الحساب (مثال: C0AL0187).': 'Please enter the supplier code exactly as shown in the statement (e.g. C0AL0187).',
+    'يُرجى إدخال كود المورد كما هو مدوّن في كشف الحساب (مثال: C0AB1234).': 'Please enter the supplier code exactly as shown in the statement (e.g. C0AB1234).',
     'يُرجى اختيار الفندق والشهر.': 'Please choose the hotel and the month.',
     'تعذّر عرض الكشف. يُرجى المحاولة مرة أخرى.': 'The statement could not be shown. Please try again.',
     'يُرجى عرض الكشف أولًا.': 'Please show the statement first.',
@@ -1833,7 +1833,7 @@ function initStmPages() {
   bAll.onclick = function () {
     var c = code();
     if (!tok) { say('انتهت صلاحية الجلسة. يُرجى تسجيل الدخول مرة أخرى.'); return; }
-    if (!/^[A-Z0-9&]{3,20}$/.test(c)) { say('يُرجى إدخال كود المورد كما هو مدوّن في كشف الحساب (مثال: C0AL0187).'); return; }
+    if (!/^[A-Z0-9&]{3,20}$/.test(c)) { say('يُرجى إدخال كود المورد كما هو مدوّن في كشف الحساب (مثال: C0AB1234).'); return; }
     busy(true); say('جارٍ تحميل الكشوف...');
     runAll(c).then(function (r) {
       if (!r || !r.ok || !Array.isArray(r.statements)) { var u = new Error('all refused'); u.user = r && r.msg ? r.msg : 'حدث خطأ. يُرجى المحاولة مرة أخرى.'; throw u; }
@@ -2532,7 +2532,7 @@ initStmPages();
 </script>
 <script>
 /* TEAMPW v1 (08-12-2026): each accounts-team member changes his own portal password (server: teamChangePassword).
-   Current password = the one typed in #tpw (M012-...). The new one is typed WITHOUT the M012- part. */
+   Current password = the one typed in #tpw (M000-...). The new one is typed WITHOUT the M000- part. */
 (function () {
   var TAG = '[TEAMPW]';
   try {
@@ -2550,7 +2550,7 @@ initStmPages();
     open.appendChild(lnk);
     var box = mk('div', { id: 'tcpBox', style: 'display:none;margin-top:10px;padding-top:10px;border-top:1px solid rgba(143,179,227,.35)' });
     box.appendChild(mk('div', { style: 'font-size:12px;opacity:.8;margin-bottom:6px' },
-      'اكتب كلمة مرورك الحالية كاملة في خانة كلمة المرور بالأعلى، ثم الجديدة هنا من غير رقمك (مثال: لو رقمك M012 والجديدة Sun2026x، هتدخل بعد كده بـ M012-Sun2026x). من 8 إلى 40 حرف، فيها حروف وأرقام، من غير مسافات.'));
+      'اكتب كلمة مرورك الحالية كاملة في خانة كلمة المرور بالأعلى، ثم الجديدة هنا من غير رقمك (مثال: لو رقمك M000 والجديدة Abcd1234x، هتدخل بعد كده بـ M000-Abcd1234x). من 8 إلى 40 حرف، فيها حروف وأرقام، من غير مسافات.'));
     box.appendChild(mk('label', { 'for': 'tcp1' }, 'كلمة المرور الجديدة'));
     var p1 = mk('input', { id: 'tcp1', type: 'password', autocomplete: 'new-password', maxlength: '40' });
     box.appendChild(p1);
@@ -2587,7 +2587,7 @@ initStmPages();
     lnk.addEventListener('click', function () { box.style.display = box.style.display === 'none' ? 'block' : 'none'; say(''); });
     go.addEventListener('click', function () {
       var cur = tpw.value, a = p1.value, b = p2.value;
-      if (!/^\s*[Mm]\d{3}\s*-\s*\S{8,64}\s*$/.test(cur)) { say('اكتب كلمة مرورك الحالية كاملة في خانة كلمة المرور بالأعلى (مثال: M012-XXXXXXXXXX).'); return; }
+      if (!/^\s*[Mm]\d{3}\s*-\s*\S{8,64}\s*$/.test(cur)) { say('اكتب كلمة مرورك الحالية كاملة في خانة كلمة المرور بالأعلى (مثال: M000-XXXXXXXXXX).'); return; }
       if (!a || a !== b) { say('كلمة المرور الجديدة وتأكيدها غير متطابقين.'); return; }
       go.disabled = true; say('');
       google.script.run
@@ -2733,7 +2733,7 @@ initStmPages();
     }
     bIn.onclick = function () {
       say(inMsg, '');
-      if (!tpw.value) { say(inMsg, 'يُرجى إدخال كلمة المرور الخاصة بك (مثال: M012-XXXXXXXXXX).'); return; }
+      if (!tpw.value) { say(inMsg, 'يُرجى إدخال كلمة المرور الخاصة بك (مثال: M000-XXXXXXXXXX).'); return; }
       bIn.disabled = true;
       call('teamSearch', [tpw.value, ''], function (o) { bIn.disabled = false; if (o) stage('home'); }, inMsg);
     };
@@ -2884,6 +2884,37 @@ initStmPages();
     if (back) back.addEventListener('click', function () { grid.textContent = ''; kp.textContent = ''; kp.style.display = 'none'; }); else console.error(TAG + ' backBtn missing');
   } catch (e) {
     console.error(TAG + ' ' + new Date().toISOString() + ' setup failed: ' + e.name + ': ' + e.message);
+  }
+})();
+</script>
+<script>
+/* SEC M5 (16-12-2026): a shared hotel PC must not keep a session.
+   - "تسجيل الخروج" (side menu, #sxNavOut) used to do exactly what "رجوع" does, and that keeps the team password
+     in #tpw on purpose, so the next person clicking "دخول فريق الحسابات" was in at once. Now sign-out reloads the
+     page: team password, supplier data, session tokens - all gone.
+   - "رجوع" still keeps the team password (open the next supplier without typing it again), but after 15 minutes
+     with no click / key / touch while anyone is signed in, the page reloads by itself. */
+(function () {
+  var TAG = '[SEC M5]', IDLE_MS = 15 * 60 * 1000, last = Date.now();
+  function signedIn() {
+    var t = document.getElementById('tpw'), r = document.getElementById('result');
+    return !!(t && t.value) || !!(r && getComputedStyle(r).display !== 'none');
+  }
+  function wipe(why) {
+    console.warn(TAG + ' ' + new Date().toISOString() + ' ' + why + ' - clearing the page');
+    var t = document.getElementById('tpw'); if (t) t.value = '';
+    location.replace(location.pathname + location.search);
+  }
+  try {
+    document.addEventListener('click', function (e) {
+      if (e.target && e.target.closest && e.target.closest('#sxNavOut')) setTimeout(function () { wipe('signed out'); }, 0);   // after the normal logout handlers
+    }, true);
+    ['click', 'keydown', 'pointerdown', 'touchstart', 'scroll'].forEach(function (ev) {
+      document.addEventListener(ev, function () { last = Date.now(); }, { capture: true, passive: true });
+    });
+    setInterval(function () { if (Date.now() - last > IDLE_MS && signedIn()) wipe('idle ' + (IDLE_MS / 60000) + ' min'); }, 30000);
+  } catch (e) {
+    console.error(TAG + ' setup failed: ' + e.name + ': ' + e.message);
   }
 })();
 </script>
