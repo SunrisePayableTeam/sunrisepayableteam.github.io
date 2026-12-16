@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- SEC CSP (16-12-2026): the page may only load / send to these places. Even if someone ever got code into the page,
+     it could not send supplier data to another site (connect / img / form go to Google + this site only). -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://fonts.googleapis.com https://fonts.gstatic.com data: blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <script>/* SEC v1 (08-12-2026): anti-clickjacking. Only on the GitHub address; the Google Sites copy is framed on purpose. */
 (function () { try { if (location.hostname === 'sunrisepayableteam.github.io' && window.top !== window.self) {
   document.documentElement.style.display = 'none'; window.top.location.href = location.href; } }
@@ -1515,11 +1518,11 @@ initPortal();
    Works on any element that receives STMV statement documents (.stm-doc): call STMP.mount(view, getStamp). ---------- */
 var STMP = (function () {
   var PW = 718, PH = 1047, FOOT = 132;              // A4 printable area at 96 dpi (190 x 277 mm); bottom band = stamp + page no.
-  var LIB_PDF = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
+  var LIB_PDF = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/4.2.1/jspdf.umd.min.js';   // SEC (16-12-2026): was 2.5.1 (published ReDoS advisories)
   var LIB_IMG = 'https://cdnjs.cloudflare.com/ajax/libs/html-to-image/1.11.11/html-to-image.min.js';
   // SEC v1 (08-12-2026): SRI fingerprints. If the CDN file is ever changed, the browser refuses to run it.
   window.SX_LIB_SRI = window.SX_LIB_SRI || {};
-  window.SX_LIB_SRI[LIB_PDF] = 'sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk';
+  window.SX_LIB_SRI[LIB_PDF] = 'sha512-plOdviVmws4Y3JAvbnpfKb2hVxKM1lCwsi3vmElYRj+tiDLffZ4FVUj5a8vyKJ9pIgl8JCAHEJ4D1iUKBecswg==';
   window.SX_LIB_SRI[LIB_IMG] = 'sha384-YAj4cGTKsNinHUzylwDJDDZEpC6gnqNubmrp9eerckq7+gwWjABe5s2plXl3uUKb';
   var FONT_CSS = 'https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap';
   var CSS = [
