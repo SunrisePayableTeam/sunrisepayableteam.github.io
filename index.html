@@ -177,7 +177,7 @@
       withSuccessHandler: function (f) { ok = f; return r; },
       withFailureHandler: function (f) { fail = f; return r; }
     };
-    ['getOptions', 'getNotices', 'changePassword', 'registerPrints', 'teamNotices', 'teamFind', 'teamLetter', 'supStatement', 'supStatementAll', 'supCheques', 'teamOpen', 'teamChangePassword', 'teamSearch'].forEach(function (fn) {
+    ['getOptions', 'getNotices', 'changePassword', 'registerPrints', 'teamFind', 'teamLetter', 'supStatement', 'supStatementAll', 'supCheques', 'teamOpen', 'teamChangePassword', 'teamSearch'].forEach(function (fn) {
       r[fn] = function () {
         var args = Array.prototype.slice.call(arguments), S = ok, F = fail;
         fetch(API_URL, { method: 'POST', body: JSON.stringify({ fn: fn, args: args }), credentials: 'omit', redirect: 'follow' })
@@ -1377,27 +1377,14 @@ function initPortal() {
 
   // ---- theme: no saved choice = dark sign-in page + light pages after login (current look) ----
   var theme = 'dark';                                                 // 06-12-2026: dark on every screen, light mode removed
-  function looksDark() { return theme ? theme === 'dark' : document.body.classList.contains('sx-dark'); }
-  function paintTheme() {
-    document.documentElement.classList.toggle('th-dark', theme === 'dark');
-    document.documentElement.classList.toggle('th-light', theme === 'light');
-    var dark = looksDark();
-    bTheme.innerHTML = dark
-      ? '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>'
-      : '<svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg>';
-    var t = dark ? 'الوضع الفاتح' : 'الوضع الداكن';
-    bTheme.appendChild(el('span', '', lang === 'en' ? toEn(t) : t));
-    bTheme.setAttribute('aria-label', bTheme.lastChild.textContent);
-  }
+  function paintTheme() { document.documentElement.classList.toggle('th-dark', theme === 'dark'); }
 
   // ---- the two buttons, top corner of every screen ----
   var tools = el('div', 'sx-tools no-print'); tools.setAttribute('data-noi18n', '');
-  var bTheme = el('button', 'sx-tool'); bTheme.type = 'button';
   var bLang = el('button', 'sx-tool'); bLang.type = 'button';
-  tools.appendChild(bLang);                                           // theme button not shown (dark only)
+  tools.appendChild(bLang);
   wrap.parentNode.insertBefore(tools, wrap);
   bLang.onclick = function () { lang = lang === 'en' ? 'ar' : 'en'; save('sxLang', lang); applyLang(); };
-  bTheme.onclick = function () { theme = looksDark() ? 'light' : 'dark'; save('sxTheme', theme); paintTheme(); };
   new MutationObserver(paintTheme).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 
   // ---- styles ----
@@ -1435,21 +1422,6 @@ function initPortal() {
     'html[dir="ltr"] .sx-side{padding:6px 0 6px 12px !important}',
     'html[dir="ltr"] #sumList .sumrow .amt{direction:ltr !important}',
     'html[lang="en"] #sumList .sumrow .amt::before{content:"Total withheld" !important}',
-    // light sign-in page (chosen with the button)
-    'html.th-light body.sx-dark{background:' + SURF + ' !important;color:' + INK + '}',
-    'html.th-light body.sx-dark #formArea h1, html.th-light body.sx-dark #formArea .t{color:' + INK + '}',
-    'html.th-light body.sx-dark #formArea .sub, html.th-light body.sx-dark #formArea label, html.th-light body.sx-dark #formArea .hint{color:' + MUTED + '}',
-    'html.th-light body.sx-dark #formArea input{background:#fff !important;border:1px solid ' + LINE + ' !important;color:' + INK + ' !important}',
-    'html.th-light body.sx-dark #formArea input:focus{border-color:' + INK + ' !important}',
-    'html.th-light body.sx-dark #formArea .go{background:' + BLK + ' !important;color:#fff !important}',
-    'html.th-light body.sx-dark #formArea .linkbtn{color:' + INK + ' !important}',
-    'html.th-light body.sx-dark #formArea .msg{background:#fff !important;border-color:' + LINE + ' !important;color:' + INK + '}',
-    'html.th-light body.sx-dark .sx-steps{background:#fff;border-color:' + LINE + ';color:' + INK + '}',
-    'html.th-light body.sx-dark .sx-st b{background:' + INK + ';color:#fff}',
-    'html.th-light body.sx-dark .sx-st span, html.th-light body.sx-dark .sx-safe, html.th-light body.sx-dark .sx-foot{color:' + MUTED + '}',
-    'html.th-light body.sx-dark .sx-safe{border-top-color:' + LINE + '}',
-    'html.th-light body.sx-dark .sx-logoD{filter:brightness(0) !important}',
-    'html.th-light body.sx-dark .sx-tool{border-color:' + LINE + ' !important}',
     // dark pages after sign-in (chosen with the button). The notice and the statement stay white paper.
     'html.th-dark body:not(.sx-dark){background:' + D_BG + ' !important;color:' + D_TXT + '}',
     'html.th-dark body:not(.sx-dark) .card, html.th-dark .sx-kpi, html.th-dark .sx-stm-box, html.th-dark #sumList .sumrow, html.th-dark .sx-tile{background:' + D_CARD + ' !important;border-color:' + D_LINE + ' !important;color:' + D_TXT + '}',
@@ -1479,38 +1451,7 @@ function initPortal() {
   ].join('\n');
   document.head.appendChild(css);
 
-  // ---- statement print: its own window (a Google Sites frame ignores window.print) ----
-  var stmBox = $('sxStm'), stmBar = stmBox && stmBox.querySelector('.sx-stm-bar'), stmBtn = stmBar && stmBar.querySelector('.go');
-  var stmView = stmBar && stmBar.nextElementSibling, stmMsg = stmBox && stmBox.querySelector('.msg');
-  if (!stmBtn || !stmView || !stmMsg) console.error('initPortal: statement print controls missing, print left as it was');
-  else stmBtn.onclick = function () {
-    var doc = stmView.querySelector('.stm-doc');
-    if (!doc) { stmMsg.textContent = 'يُرجى عرض الكشف أولًا.'; stmMsg.style.display = 'block'; return; }
-    var err = printDocs([doc]);
-    stmMsg.textContent = err; stmMsg.style.display = err ? 'block' : 'none';
-  };
-
   applyLang();
-}
-
-/** Prints document nodes in a new window (A4, Arabic). Returns '' or an error text for the page. */
-function printDocs(nodes) {
-  var w = window.open('', '_blank');
-  if (!w) return 'منع المتصفح فتح نافذة الطباعة. يُرجى السماح بالنوافذ المنبثقة (Pop-ups) لهذه الصفحة ثم المحاولة مرة أخرى.';
-  var stmCss = document.getElementById('stmvCss');
-  if (!stmCss) { w.close(); console.error('printDocs: statement styles missing'); return 'تعذّر تجهيز الطباعة. يُرجى المحاولة مرة أخرى.'; }
-  w.document.open();
-  w.document.write('<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>SUNRISE Resorts &amp; Cruises</title>' +
-    '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap">' +
-    '<style>@page{size:A4;margin:10mm}body{margin:0;background:#fff;font-family:"IBM Plex Sans Arabic",Tahoma,Arial,sans-serif}' +
-    '.stm-doc+.stm-doc{break-before:page;page-break-before:always;margin-top:0}</style></head><body></body></html>');
-  w.document.close();
-  var st = w.document.createElement('style'); st.textContent = stmCss.textContent; w.document.head.appendChild(st);
-  nodes.forEach(function (n) { w.document.body.appendChild(w.document.importNode(n, true)); });
-  var go = function () { w.focus(); w.print(); };
-  if (w.document.fonts && w.document.fonts.ready) w.document.fonts.ready.then(function () { setTimeout(go, 150); }, function (e) { console.warn('printDocs: fonts not ready (' + e + '), printing anyway'); go(); });
-  else setTimeout(go, 600);
-  return '';
 }
 
 initPortal();
@@ -2362,7 +2303,6 @@ initStmPages();
   }
   var prev = render;
   render = function (r) { return prev(unpack(r)); };
-  window.sxUnpackImages = unpack;                              // for testing from the console
 })();
 </script>
 <!-- ============================================================================
