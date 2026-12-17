@@ -177,7 +177,7 @@
       withSuccessHandler: function (f) { ok = f; return r; },
       withFailureHandler: function (f) { fail = f; return r; }
     };
-    ['getOptions', 'getNotices', 'changePassword', 'registerPrints', 'teamFind', 'teamLetter', 'supStatement', 'supStatementAll', 'supCheques', 'teamOpen', 'teamChangePassword', 'teamSearch'].forEach(function (fn) {
+    ['getOptions', 'getNotices', 'changePassword', 'registerPrints', 'teamFind', 'teamLetter', 'supStatement', 'supStatementAll', 'supCheques', 'teamOpen', 'teamChangePassword', 'teamSearch', 'teamDash'].forEach(function (fn) {
       r[fn] = function () {
         var args = Array.prototype.slice.call(arguments), S = ok, F = fail;
         fetch(API_URL, { method: 'POST', body: JSON.stringify({ fn: fn, args: args }), credentials: 'omit', redirect: 'follow' })
@@ -2860,6 +2860,301 @@ initStmPages();
     console.error(TAG + ' setup failed: ' + e.name + ': ' + e.message);
   }
 })();
+</script>
+<!-- TEAM DASHBOARD v1 (2026-12-17): لوحة الشيكات تحت كروت صفحة الفريق -->
+<script>
+/* ---------- TEAM DASHBOARD v1 (2026-12-16): الشيكات بالشهور والموردين والفنادق ----------
+ * الاستخدام في البوابة بعد دخول الفريق:
+ *   TDASH.mount(containerElement, { api: api, pw: function () { return <باسورد العضو>; } });
+ * api(fn, args) = نفس دالة البوابة اللي بترجع Promise (بتنادي teamDash على السيرفر).
+ * الألوان: أبيض + أسود + بيبي بلو بس. كل الـ CSS جوه .td-root علشان ما يأثرش على باقي البوابة.
+ */
+var TDASH = (function () {
+  'use strict';
+  var MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+  var ST = [['تحت التوقيع', 'var(--td-k)'], ['جاهز للتسليم', 'var(--td-b)'], ['اتسلّم', 'var(--td-b2)']];
+  var NAMES = { GBH: 'Garden', MPH: 'Mamlouk', CBH: 'Crystal', HOH: 'Holidays', RMH: 'Makadi', TRH: 'Tucana', SHH: 'Meraki', AJH: 'Aqua Joy',
+    GSH: 'Alma Bay', ARH: 'Anjum', CPH: 'Alora', DRH: 'Solara', RVH: 'Serano', LJH: 'Azalea', CAH: 'Cardina', CBS: 'Juman', MBH: 'Makadi Boutique' };
+  var ORDER = ['GBH', 'MPH', 'CBH', 'HOH', 'RMH', 'TRH', 'SHH', 'AJH', 'GSH', 'ARH', 'CPH', 'DRH', 'RVH', 'LJH', 'CAH', 'CBS', 'MBH'];
+
+  var CSS = [
+    '.td-root{--td-k:#111;--td-w:#fff;--td-b:#89cff0;--td-b2:#bfe4f7;--td-b3:#e8f6fd;color:var(--td-k);font-family:inherit}',
+    '.td-root *{box-sizing:border-box}.td-root .num{direction:ltr;unicode-bidi:isolate}',
+    '.td-top{background:var(--td-k);color:var(--td-w);border-radius:16px;padding:18px 18px 60px}',
+    '.td-top h2{margin:0 0 4px;font-size:21px}.td-top small{opacity:.65;font-size:12.5px}',
+    '.td-fl{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-top:14px}',
+    '.td-f{display:flex;flex-direction:column;gap:5px;font-size:12px}',
+    '.td-f select{font:inherit;font-size:14px;height:40px;padding:0 10px;border-radius:10px;border:1px solid #333;background:#1c1c1c;color:#fff;min-width:128px}',
+    '.td-q{display:flex;gap:6px;flex-wrap:wrap}.td-q button{font:inherit;font-size:12.5px;height:36px;padding:0 12px;border-radius:18px;border:1px solid #444;background:transparent;color:#fff;cursor:pointer}',
+    '.td-q button.on{background:var(--td-b);color:var(--td-k);border-color:var(--td-b);font-weight:700}',
+    '.td-body{margin-top:-44px;padding:0 10px}',
+    '.td-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:12px}',
+    '.td-kpi{background:#fff;border:1px solid var(--td-b2);border-radius:14px;padding:13px 15px;box-shadow:0 6px 16px rgba(0,0,0,.06)}',
+    '.td-kpi span{font-size:12px;opacity:.6}.td-kpi b{display:block;font-size:23px;margin:5px 0 2px}.td-kpi i{font-style:normal;font-size:11.5px;opacity:.6}',
+    '.td-kpi.dk{background:var(--td-k);color:#fff;border-color:var(--td-k)}.td-kpi.dk b{color:var(--td-b)}',
+    '.td-grid{display:grid;grid-template-columns:1.3fr 1fr;gap:12px;margin-bottom:12px}',
+    '.td-card{background:#fff;border:1px solid var(--td-b2);border-radius:14px;padding:15px 17px;margin-bottom:12px}',
+    '.td-grid .td-card{margin-bottom:0}',
+    '.td-card h3{margin:0 0 3px;font-size:15.5px}.td-hint{font-size:12px;opacity:.55;margin-bottom:12px}',
+    '.td-head{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:flex-start}',
+    '.td-seg{display:inline-flex;background:var(--td-b3);border-radius:10px;padding:3px;font-size:12px}',
+    '.td-seg span{padding:5px 10px;border-radius:8px;cursor:pointer}.td-seg span.on{background:var(--td-k);color:#fff}',
+    '.td-cols{display:flex;align-items:flex-end;gap:6px;height:180px;border-bottom:1px solid var(--td-k);padding-top:18px}',
+    '.td-col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:10.5px;cursor:pointer}',
+    '.td-col .bar{width:100%;max-width:36px;height:0;border-radius:7px 7px 2px 2px;background:var(--td-b3);transition:height .8s ease}',
+    '.td-col.sel .bar{background:var(--td-b)}.td-col .v{margin-bottom:4px;opacity:0}.td-col.sel .v{opacity:1}',
+    '.td-ml{display:flex;gap:6px;margin-top:6px}.td-ml span{flex:1;text-align:center;font-size:10.5px;opacity:.6}',
+    '.td-hb{display:grid;grid-template-columns:130px 1fr 80px;align-items:center;gap:10px;font-size:13px;margin:8px 0}',
+    '.td-hb>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+    '.td-tr{height:14px;background:var(--td-b3);border-radius:8px;overflow:hidden}',
+    '.td-fill{height:100%;width:0;border-radius:8px;background:var(--td-b);transition:width .9s ease}',
+    '.td-hb:first-child .td-fill{background:var(--td-k)}.td-v{text-align:left;font-size:12.5px}',
+    '.td-stk{display:flex;height:14px;border-radius:8px;overflow:hidden;width:0;transition:width .9s ease}',
+    '.td-lg{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;margin-top:10px}.td-lg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-inline-end:5px;vertical-align:middle}',
+    '.td-dn{display:flex;align-items:center;gap:14px;flex-wrap:wrap}.td-dn svg{width:160px;height:160px}',
+    '.td-dl{flex:1;min-width:170px}.td-dl div{display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:8px 0;border-bottom:1px solid var(--td-b3)}',
+    '.td-dl i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-inline-end:6px}',
+    '.td-tw{overflow-x:auto}.td-root table{width:100%;border-collapse:collapse;font-size:13px}',
+    '.td-root th{background:var(--td-k);color:#fff;text-align:right;padding:9px 10px;white-space:nowrap}',
+    '.td-root td{padding:9px 10px;border-bottom:1px solid var(--td-b3);white-space:nowrap}.td-root .n{text-align:left}',
+    '.td-root tr:hover td{background:var(--td-b3)}',
+    '.td-msg{padding:28px;text-align:center;opacity:.65;font-size:14px}.td-err{color:#111;background:var(--td-b3);border-radius:12px;padding:12px 14px;margin:10px 0;font-size:13.5px}',
+    '.td-note{font-size:12px;opacity:.6;margin-top:8px}',
+    '.td-busy{opacity:.45;pointer-events:none;transition:opacity .2s}',
+    '.td-narrow .td-kpis{grid-template-columns:1fr 1fr}.td-narrow .td-kpi b{font-size:19px}.td-narrow .td-grid{grid-template-columns:1fr}.td-narrow .td-hb{grid-template-columns:100px 1fr 66px;font-size:12px}.td-narrow .td-col{font-size:9px;min-width:0}.td-narrow .td-col .v{display:none}.td-narrow .td-cols{gap:3px}',
+    '@media(max-width:860px){.td-kpis{grid-template-columns:1fr 1fr}.td-kpi b{font-size:19px}.td-grid{grid-template-columns:1fr}.td-hb{grid-template-columns:100px 1fr 66px;font-size:12px}.td-col{font-size:9px;min-width:0}.td-col .v{display:none}.td-cols{gap:3px}}'
+  ].join('\n');
+
+  function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; }
+  function fmt(n) { return Math.round(n).toLocaleString('en-US'); }
+  function short(n) { return n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 1 : 2) + 'M' : n >= 1e3 ? Math.round(n / 1e3) + 'K' : fmt(n); }
+  function ym(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2); }
+  function addM(s, n) { var y = +s.slice(0, 4), m = +s.slice(5, 7) - 1 + n; y += Math.floor(m / 12); m = ((m % 12) + 12) % 12; return y + '-' + ('0' + (m + 1)).slice(-2); }
+  function mName(s) { return MONTHS[+s.slice(5, 7) - 1] + ' ' + s.slice(0, 4); }
+  function hName(h) { return NAMES[h] || h; }
+  function logErr(where, e) { console.error('[TDASH] ' + new Date().toISOString() + ' ' + where + ': ' + (e && e.message ? e.message : e)); }
+
+  function mount(root, opt) {
+    if (!root || !opt || typeof opt.api !== 'function' || typeof opt.pw !== 'function') throw new Error('TDASH.mount: root, api and pw are required');
+    if (!document.getElementById('td-css')) { var st = el('style'); st.id = 'td-css'; st.textContent = CSS; document.head.appendChild(st); }
+    root.textContent = '';
+    var wrap = el('div', 'td-root'); root.appendChild(wrap);
+    // المكان ضيق (زي كارت الفريق على الكمبيوتر) = نفس شكل الموبايل
+    function fit() { wrap.classList.toggle('td-narrow', wrap.clientWidth > 0 && wrap.clientWidth < 760); }
+    window.addEventListener('resize', fit);
+
+    var now = ym(new Date());
+    var state = { from: addM(now, -2), to: now, hotel: 'ALL', mode: 'amt', data: null, seq: 0 };
+
+    // ---- الهيدر والفلاتر ----
+    var top = el('div', 'td-top'); wrap.appendChild(top);
+    top.appendChild(el('small', '', 'فريق الحسابات — قسم المدفوعات'));
+    top.appendChild(el('h2', '', 'الشيكات والموردين'));
+    var fl = el('div', 'td-fl'); top.appendChild(fl);
+    function sel(label) { var f = el('div', 'td-f', label), s = el('select'); f.appendChild(s); fl.appendChild(f); return s; }
+    var sFrom = sel('من شهر'), sTo = sel('إلى شهر'), sHotel = sel('الفندق');
+    var opts = ''; for (var i = 0; i < 24; i++) { var m = addM(now, -i); opts += '<option value="' + m + '">' + mName(m) + '</option>'; }
+    sFrom.innerHTML = sTo.innerHTML = opts;
+    sHotel.innerHTML = '<option value="ALL">كل الفنادق</option>';
+    var qf = el('div', 'td-f', 'اختيار سريع'), q = el('div', 'td-q'); qf.appendChild(q); fl.appendChild(qf);
+    [['last', 'الشهر الحالي'], ['q3', 'آخر 3 شهور'], ['ytd', 'من أول السنة']].forEach(function (p) { var b = el('button', '', p[1]); b.type = 'button'; b.setAttribute('data-q', p[0]); q.appendChild(b); });
+
+    var body = el('div', 'td-body'); wrap.appendChild(body);
+
+    function setRange(f, t) { if (f > t) { var x = f; f = t; t = x; } state.from = f; state.to = t; load(); }
+    sFrom.onchange = function () { setRange(sFrom.value, state.to); };
+    sTo.onchange = function () { setRange(state.from, sTo.value); };
+    sHotel.onchange = function () { state.hotel = sHotel.value; load(); };
+    q.onclick = function (e) {
+      var k = e.target.getAttribute && e.target.getAttribute('data-q'); if (!k) return;
+      if (k === 'last') setRange(now, now); else if (k === 'q3') setRange(addM(now, -2), now); else setRange(now.slice(0, 4) + '-01', now);
+    };
+
+    // ---- التحميل من السيرفر ----
+    function load() {
+      sFrom.value = state.from; sTo.value = state.to;
+      [].forEach.call(q.children, function (b) {
+        var k = b.getAttribute('data-q');
+        b.classList.toggle('on', state.to === now && ((k === 'last' && state.from === now) || (k === 'q3' && state.from === addM(now, -2)) || (k === 'ytd' && state.from === now.slice(0, 4) + '-01')));
+      });
+      var my = ++state.seq;                    // آخر طلب بس هو اللي يترسم
+      body.classList.add('td-busy');
+      if (!state.data) body.innerHTML = '<div class="td-card td-msg">جاري تحميل البيانات...</div>';
+      opt.api('teamDash', [opt.pw(), state.from, state.to, state.hotel]).then(function (r) {
+        if (my !== state.seq) return;
+        body.classList.remove('td-busy');
+        if (!r || !r.ok) { showErr(r && r.msg ? r.msg : 'تعذّر تحميل البيانات. يُرجى المحاولة مرة أخرى.'); return; }
+        state.data = r; fillHotels(r.hotels); draw(r);
+      }).catch(function (e) {
+        if (my !== state.seq) return;
+        body.classList.remove('td-busy'); logErr('teamDash', e);
+        showErr('تعذّر الاتصال بالخادم. يُرجى المحاولة مرة أخرى.');
+      });
+    }
+    function showErr(msg) { body.innerHTML = ''; var d = el('div', 'td-card'); d.appendChild(el('div', 'td-err', msg)); body.appendChild(d); }
+    function fillHotels(list) {
+      var keep = state.hotel, cur = [].map.call(sHotel.options, function (o) { return o.value; }).join(',');
+      var hs = (list || []).slice().sort(function (a, b) { var x = ORDER.indexOf(a), y = ORDER.indexOf(b); return (x < 0 ? 99 : x) - (y < 0 ? 99 : y); });
+      if (['ALL'].concat(hs).join(',') === cur) return;
+      sHotel.innerHTML = '<option value="ALL">كل الفنادق</option>' + hs.map(function (h) { return '<option value="' + h + '">' + hName(h) + '</option>'; }).join('');
+      sHotel.value = hs.indexOf(keep) >= 0 ? keep : 'ALL';
+    }
+
+    // ---- الرسم ----
+    function hb(label, val, max, txt) {
+      var r = el('div', 'td-hb'); r.appendChild(el('span', '', label));
+      var t = el('div', 'td-tr'), f = el('div', 'td-fill'); f.setAttribute('data-w', max ? val / max * 100 : 0); t.appendChild(f); r.appendChild(t);
+      r.appendChild(el('span', 'td-v num', txt)); r.title = label; return r;
+    }
+    function animate() {
+      requestAnimationFrame(function () { requestAnimationFrame(function () {
+        body.querySelectorAll('.td-fill').forEach(function (f) { f.style.width = f.getAttribute('data-w') + '%'; });
+        body.querySelectorAll('.td-col .bar').forEach(function (b) { b.style.height = b.getAttribute('data-h') + '%'; });
+        body.querySelectorAll('.td-stk').forEach(function (b) { b.style.width = b.getAttribute('data-w') + '%'; });
+      }); });
+    }
+    function card(title, hint) { var c = el('div', 'td-card'); var h = el('h3', '', title); c.appendChild(h); if (hint) c.appendChild(el('div', 'td-hint', hint)); return c; }
+
+    function draw(r) {
+      fit();
+      body.textContent = '';
+      var k = r.kpi, period = r.from === r.to ? mName(r.from) : mName(r.from) + ' – ' + mName(r.to);
+      var fxTxt = Object.keys(k.fx || {}).map(function (c) { return fmt(k.fx[c].amt) + ' ' + c; }).join(' + ');
+
+      var kp = el('div', 'td-kpis');
+      [['dk', 'مبلغ الشيكات بالجنيه', short(k.egp), fxTxt ? 'بالإضافة إلى ' + fxTxt : period],
+       ['', 'عدد الشيكات', fmt(k.cnt), fmt(k.st[1]) + ' جاهز للتسليم'],
+       ['', 'موردين ليهم شيكات', fmt(k.suppliers), 'في الفترة'],
+       ['', 'مبلغ الجاهز للتسليم', short(k.stEgp[1]), 'بالجنيه · ' + fmt(k.st[1]) + ' شيك']].forEach(function (x) {
+        var d = el('div', 'td-kpi ' + x[0]); d.appendChild(el('span', '', x[1])); d.appendChild(el('b', 'num', x[2])); d.appendChild(el('i', '', x[3])); kp.appendChild(d);
+      });
+      body.appendChild(kp);
+
+      // شهر بشهر
+      var c1 = card('مبلغ الشيكات شهر بشهر', 'حسب شهر المستحقات · الملوّن = الفترة المختارة · دوس على شهر عشان تختاره لوحده');
+      var cols = el('div', 'td-cols'), ml = el('div', 'td-ml'), tMax = Math.max.apply(null, r.trend.map(function (x) { return x.egp; })) || 1;
+      r.trend.forEach(function (x) {
+        var col = el('div', 'td-col' + (x.m >= r.from && x.m <= r.to ? ' sel' : ''));
+        col.appendChild(el('span', 'v num', short(x.egp)));
+        var b = el('div', 'bar'); b.setAttribute('data-h', x.egp / tMax * 88); col.appendChild(b);
+        col.title = mName(x.m) + ': ' + fmt(x.egp) + ' جنيه · ' + x.cnt + ' شيك';
+        col.onclick = function () { setRange(x.m, x.m); };
+        cols.appendChild(col); ml.appendChild(el('span', '', MONTHS[+x.m.slice(5, 7) - 1].slice(0, 3)));
+      });
+      c1.appendChild(cols); c1.appendChild(ml); body.appendChild(c1);
+
+      var g = el('div', 'td-grid'); body.appendChild(g);
+      // أكبر موردين
+      var c2 = el('div', 'td-card'), hd = el('div', 'td-head'), ht = el('div');
+      ht.appendChild(el('h3', '', 'أكبر 10 موردين')); ht.appendChild(el('div', 'td-hint', period + ' · ' + (r.hotel === 'ALL' ? 'كل الفنادق' : hName(r.hotel))));
+      var seg = el('div', 'td-seg'); [['amt', 'بالمبلغ'], ['cnt', 'بعدد الشيكات']].forEach(function (p) { var s = el('span', state.mode === p[0] ? 'on' : '', p[1]); s.onclick = function () { state.mode = p[0]; draw(state.data); }; seg.appendChild(s); });
+      hd.appendChild(ht); hd.appendChild(seg); c2.appendChild(hd);
+      var list = r.top.slice();
+      if (state.mode === 'cnt') list.sort(function (a, b) { return b.cnt - a.cnt; });
+      list = list.slice(0, 10);
+      if (!list.length) c2.appendChild(el('div', 'td-msg', 'مفيش شيكات في الفترة دي'));
+      else {
+        var key = state.mode === 'cnt' ? 'cnt' : 'egp', mx = list[0][key];
+        list.forEach(function (s) { c2.appendChild(hb(s.name || s.code, s[key], mx, key === 'cnt' ? s.cnt + ' شيك' : short(s.egp))); });
+      }
+      g.appendChild(c2);
+
+      // دونات الحالات
+      var c3 = card('الشيكات حسب الحالة', 'عدد الشيكات في الفترة');
+      if (!k.cnt) c3.appendChild(el('div', 'td-msg', 'مفيش شيكات في الفترة دي'));
+      else {
+        var dn = el('div', 'td-dn'), R = 58, C = 2 * Math.PI * R, off = 0, svg = '';
+        k.st.forEach(function (v, i) { var len = v / k.cnt * C;
+          svg += '<circle cx="80" cy="80" r="58" fill="none" stroke="' + ST[i][1] + '" stroke-width="22" stroke-dasharray="' + len + ' ' + (C - len) + '" stroke-dashoffset="' + (-off) + '" transform="rotate(-90 80 80)"/>'; off += len; });
+        dn.innerHTML = '<svg viewBox="0 0 160 160">' + svg + '<text x="80" y="80" text-anchor="middle" font-size="25" font-weight="700" fill="#111">' + fmt(k.cnt) + '</text><text x="80" y="101" text-anchor="middle" font-size="12" fill="#111" opacity=".6">شيك</text></svg>';
+        var dl = el('div', 'td-dl');
+        k.st.forEach(function (v, i) { var row = el('div'), a = el('span'), ic = el('i'); ic.style.background = ST[i][1]; a.appendChild(ic); a.appendChild(document.createTextNode(ST[i][0] + ' (' + fmt(v) + ')')); row.appendChild(a); row.appendChild(el('b', 'num', short(k.stEgp[i]))); dl.appendChild(row); });
+        dn.appendChild(dl); c3.appendChild(dn);
+      }
+      g.appendChild(c3);
+
+      // الفنادق
+      var c4 = card('الشيكات في كل فندق', 'العدد مقسّم على الحالة');
+      var hs = r.byHotel.slice().sort(function (a, b) { var x = ORDER.indexOf(a.h), y = ORDER.indexOf(b.h); return (x < 0 ? 99 : x) - (y < 0 ? 99 : y); });
+      var hMax = Math.max.apply(null, hs.map(function (x) { return x.st[0] + x.st[1] + x.st[2]; })) || 1;
+      if (!hs.length) c4.appendChild(el('div', 'td-msg', 'مفيش شيكات في الفترة دي'));
+      hs.forEach(function (x) {
+        var t = x.st[0] + x.st[1] + x.st[2], row = el('div', 'td-hb'); row.appendChild(el('span', '', hName(x.h)));
+        var holder = el('div'), stk = el('div', 'td-stk'); stk.setAttribute('data-w', t / hMax * 100);
+        x.st.forEach(function (v, i) { var s = el('span'); s.style.cssText = 'height:100%;width:' + (t ? v / t * 100 : 0) + '%;background:' + ST[i][1]; stk.appendChild(s); });
+        holder.appendChild(stk); row.appendChild(holder); row.appendChild(el('span', 'td-v num', fmt(t)));
+        row.title = hName(x.h) + ': ' + x.st[0] + ' تحت التوقيع · ' + x.st[1] + ' جاهز · ' + x.st[2] + ' اتسلّم · ' + fmt(x.egp) + ' جنيه';
+        c4.appendChild(row);
+      });
+      var lg = el('div', 'td-lg'); ST.forEach(function (s) { var sp = el('span'), ic = el('i'); ic.style.background = s[1]; sp.appendChild(ic); sp.appendChild(document.createTextNode(s[0])); lg.appendChild(sp); });
+      c4.appendChild(lg); body.appendChild(c4);
+
+      // الجدول
+      var c5 = card('الموردين بالتفصيل', 'أكبر ' + r.top.length + ' مورد بمبلغ الشيكات في الفترة');
+      var tw = el('div', 'td-tw'), tb = el('table'), th = el('thead'), tr = el('tr');
+      [['المورد', ''], ['الكود', ''], ['عدد الشيكات', 'n'], ['المبلغ بالجنيه', 'n'], ['جاهز للتسليم', 'n'], ['مبلغ الجاهز', 'n']].forEach(function (h) { tr.appendChild(el('th', h[1], h[0])); });
+      th.appendChild(tr); tb.appendChild(th);
+      var tbd = el('tbody');
+      if (!r.top.length) { var er = el('tr'), td = el('td', 'td-msg', 'مفيش شيكات في الفترة دي'); td.colSpan = 6; er.appendChild(td); tbd.appendChild(er); }
+      r.top.forEach(function (s) {
+        var row = el('tr');
+        [[s.name, ''], [s.code, 'num'], [fmt(s.cnt) + (s.fx ? ' (منها ' + s.fx + ' عملة أجنبية)' : ''), 'n'], [fmt(s.egp), 'n num'], [fmt(s.ready), 'n'], [fmt(s.readyEgp), 'n num']]
+          .forEach(function (c) { row.appendChild(el('td', c[1], c[0])); });
+        tbd.appendChild(row);
+      });
+      tb.appendChild(tbd); tw.appendChild(tb); c5.appendChild(tw);
+      var note = 'آخر تحديث: ' + r.at + (r.bad ? ' · ' + r.bad + ' سطر في تاب الشيكات بيانات ناقصة ومش محسوب' : '');
+      c5.appendChild(el('div', 'td-note', note));
+      body.appendChild(c5);
+      animate();
+    }
+
+    load();
+    return { reload: load };
+  }
+  return { mount: mount };
+})();
+
+/* ---------- TEAM DASHBOARD boot v2 (2026-12-17): اللوحة تحت كروت "اختر الخدمة" في صفحة الفريق (#thHome) ----------
+ * بتظهر لوحدها أول ما الفريق يدخل (بعد ما #thHome يبان)، بالباسورد اللي في #tpw.
+ * بتكلم السيرفر بـ google.script.run (الـ shim). لازم 'teamDash' تكون في قايمة الـ shim وفي apiFns_. */
+(function () {
+  'use strict';
+  function $(id) { return document.getElementById(id); }
+  function err(msg) { console.error('[TDASH boot] ' + new Date().toISOString() + ' ' + msg); }
+  function api(fn, args) {
+    return new Promise(function (res, rej) {
+      if (!window.google || !google.script || !google.script.run) { rej(new Error('google.script.run missing')); return; }
+      var r = google.script.run.withSuccessHandler(res).withFailureHandler(rej);
+      if (typeof r[fn] !== 'function') { rej(new Error(fn + ' is not in the page function list (shim)')); return; }
+      r[fn].apply(r, args);
+    });
+  }
+  var shownPw = null, wrap = null;
+  function visible(el) { return el && el.style.display !== 'none' && el.offsetParent !== null; }
+  function check() {
+    var home = $('thHome'), pwBox = $('tpw');
+    if (!home || !pwBox) return;
+    if (!wrap) {
+      if (typeof TDASH === 'undefined') { err('TDASH module missing'); return; }
+      wrap = document.createElement('div'); wrap.id = 'tdWrap'; wrap.className = 'no-print'; wrap.style.marginTop = '18px';
+      home.appendChild(wrap);
+    }
+    if (!visible(home)) return;
+    var pw = pwBox.value;
+    if (!pw || pw === shownPw) return;            // نفس العضو: اللوحة اللي اتحملت تفضل زي ما هي
+    shownPw = pw;
+    TDASH.mount(wrap, { api: api, pw: function () { return shownPw; } });
+  }
+  function start() {
+    check();
+    new MutationObserver(function () { check(); })
+      .observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['style', 'class'] });
+    setTimeout(function () { if (!$('thHome')) err('#thHome not found after 15s - dashboard not added'); }, 15000);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
+
 </script>
 </body>
 </html>
