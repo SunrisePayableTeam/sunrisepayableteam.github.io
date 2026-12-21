@@ -3437,5 +3437,129 @@ var TMAN = (function () {
 })();
 </script>
 
+<!-- NAV BAR v1 (2026-12-21): زرار "رجوع" وزرار "صفحة الدخول" ثابتين في كل شاشات البوابة -->
+<script>
+/* ---------- NAV BAR v1 (2026-12-21) ----------
+ * شريط صغير ثابت تحت على الشمال (فوق كل حاجة، حتى دليل الإجراءات) بيظهر في كل الشاشات ما عدا شاشة دخول الموردين نفسها.
+ *  - "رجوع": خطوة واحدة لورا، بنفس الزراير الموجودة في البوابة (مفيش منطق دخول/خروج جديد):
+ *      دليل الإجراءات ← يتقفل | كشف الحساب / الشيكات ← الرئيسية | إشعارات المورد ← الرئيسية لو جاي منها، وإلا "رجوع" بتاع البوابة
+ *      | رئيسية المورد ← "رجوع" بتاع البوابة | الفريق: بحث/خطاب ← "اختر الخدمة" ← خروج ← دخول الموردين | تغيير كلمة المرور ← دخول الموردين
+ *  - "صفحة الدخول": يقفل كل اللي مفتوح ويرجع لشاشة دخول الموردين (وبيمسح باسورد الفريق زي زرار "خروج").
+ * لو أي زرار من بتوع البوابة مش لاقيه: الخطأ بيتسجل في الـ console والصفحة بتتحمل من الأول (أأمن من إننا نسيب حالة نص نص).
+ */
+(function () {
+  'use strict';
+  var TAG = '[NAVBAR v1]';
+  function $(id) { return document.getElementById(id); }
+  function err(msg) { console.error(TAG + ' ' + new Date().toISOString() + ' ' + msg); }
+  function shown(el) { if (!el) return false; var cs = getComputedStyle(el); return cs.display !== 'none' && cs.visibility !== 'hidden' && (el.offsetParent !== null || cs.position === 'fixed'); }
+  function cls(c) { return document.body.classList.contains(c); }
+  function click(el, what) { if (!el) throw new Error('button missing: ' + what); el.click(); }
+  function topBtn(boxId) { var b = $(boxId); return b ? b.querySelector('.th-top .linkbtn') : null; }
+
+  /* أي شاشة مفتوحة دلوقتي */
+  function screen() {
+    var ov = $('tmOv');
+    if (ov && ov.style.display !== 'none' && shown(ov)) return 'manual';
+    if (shown($('result'))) {
+      if (cls('sx-chq-on')) return 'res-chq';
+      if (cls('sx-stm-on')) return 'res-stm';
+      if (cls('sx-home-on')) return 'res-home';
+      return 'res-not';
+    }
+    if (shown($('changeCard'))) return 'change';
+    var tc = $('teamCard');
+    if (shown(tc)) return 'team-' + (tc.getAttribute('data-stage') || 'login');
+    return 'login';
+  }
+
+  var last = null, prev = null;       // آخر شاشتين (عشان إشعارات المورد تعرف هي جاية منين)
+  function back() {
+    var s = screen();
+    try {
+      if (s === 'manual') { if (typeof TMAN === 'undefined') throw new Error('TMAN missing'); TMAN.close(); }
+      else if (s === 'res-chq' || s === 'res-stm') click($('sxNavHome'), 'sxNavHome');
+      else if (s === 'res-not') { if (prev === 'res-home' && $('sxNavHome')) $('sxNavHome').click(); else click($('backBtn'), 'backBtn'); }
+      else if (s === 'res-home') click($('backBtn'), 'backBtn');
+      else if (s === 'change') { if (typeof showLogin !== 'function') throw new Error('showLogin missing'); showLogin(); }
+      else if (s === 'team-search') click(topBtn('thSearch'), 'thSearch home');
+      else if (s === 'team-letter') click(visibleTop(), 'letter home');
+      else if (s === 'team-home') click(topBtn('thHome'), 'thHome out');
+      else if (s.indexOf('team-') === 0) click($('supLink'), 'supLink');
+    } catch (e) { err('back from ' + s + ': ' + e.message + ' - reloading'); location.reload(); }
+    refresh();
+  }
+  function visibleTop() {   // زرار "الرئيسية" بتاع شاشة الخطاب (th-top الظاهر جوه كارت الفريق)
+    var tops = document.querySelectorAll('#teamCard .th-top');
+    for (var i = 0; i < tops.length; i++) if (shown(tops[i])) return tops[i].querySelector('.linkbtn');
+    return null;
+  }
+  function toLogin() {
+    try {
+      var guard = 0;
+      while (screen() !== 'login' && guard++ < 8) {
+        var s = screen();
+        if (s === 'manual') TMAN.close();
+        else if (s.indexOf('res-') === 0) click($('backBtn'), 'backBtn');
+        else if (s === 'change') showLogin();
+        else if (s === 'team-search' || s === 'team-letter' || s === 'team-home') {
+          if (s !== 'team-home') click(s === 'team-search' ? topBtn('thSearch') : visibleTop(), s);
+          click(topBtn('thHome'), 'thHome out');           // "خروج" = بيمسح باسورد الفريق
+        } else if (s.indexOf('team-') === 0) { if ($('tpw')) $('tpw').value = ''; click($('supLink'), 'supLink'); }
+      }
+      if (screen() !== 'login') throw new Error('still on ' + screen());
+      window.scrollTo(0, 0);
+      if ($('tax')) $('tax').focus();
+    } catch (e) { err('to login: ' + e.message + ' - reloading'); location.reload(); }
+    refresh();
+  }
+
+  var bar, bBack, bIn;
+  function build() {
+    var css = document.createElement('style'); css.id = 'navBarCss';
+    css.textContent = [
+      '#navBar{position:fixed;left:14px;bottom:14px;z-index:99995;display:none;gap:8px;direction:rtl}',
+      '#navBar.on{display:flex}',
+      '#navBar button{font:inherit;font-size:14px;font-weight:700;height:42px;padding:0 16px;border-radius:21px;cursor:pointer;',
+      'border:1px solid #284876;box-shadow:0 4px 14px rgba(0,0,0,.22);display:flex;align-items:center;gap:6px}',
+      '#navBar .nb-back{background:#fff;color:#284876}#navBar .nb-in{background:#284876;color:#fff}',
+      '#navBar button:focus-visible{outline:3px solid #8FB3E3;outline-offset:2px}',
+      '@media (max-width:600px){#navBar{left:10px;bottom:10px}#navBar button{height:40px;padding:0 13px;font-size:13px}}',
+      '@media print{#navBar{display:none !important}}'
+    ].join('');
+    document.head.appendChild(css);
+    bar = document.createElement('div'); bar.id = 'navBar'; bar.className = 'no-print';
+    bBack = document.createElement('button'); bBack.type = 'button'; bBack.className = 'nb-back';
+    bIn = document.createElement('button'); bIn.type = 'button'; bIn.className = 'nb-in';
+    bBack.onclick = back; bIn.onclick = toLogin;
+    bar.appendChild(bBack); bar.appendChild(bIn);
+    document.body.appendChild(bar);
+  }
+  function refresh() {
+    if (!bar) return;
+    var s = screen(), en = document.documentElement.dir === 'ltr';
+    if (s !== last) { prev = last; last = s; }
+    bar.classList.toggle('on', s !== 'login');
+    bar.style.direction = en ? 'ltr' : 'rtl';
+    var tb = en ? '← Back' : '→ رجوع', ti = en ? 'Sign-in page' : 'صفحة الدخول';
+    if (bBack.textContent !== tb) bBack.textContent = tb;
+    if (bIn.textContent !== ti) bIn.textContent = ti;
+    bBack.setAttribute('aria-label', en ? 'Back one step' : 'رجوع خطوة');
+    bIn.setAttribute('aria-label', en ? 'Go to the sign-in page' : 'الذهاب لصفحة الدخول');
+  }
+  function start() {
+    if (!$('loginCard') || !$('result')) { err('portal elements missing - nav bar not added'); return; }
+    build(); refresh();
+    var pending = false;
+    new MutationObserver(function () {
+      if (pending) return; pending = true;
+      requestAnimationFrame(function () { pending = false; refresh(); });
+    }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['style', 'class', 'data-stage'] });
+    new MutationObserver(refresh).observe(document.documentElement, { attributes: true, attributeFilter: ['dir'] });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
+</script>
+
 </body>
 </html>
