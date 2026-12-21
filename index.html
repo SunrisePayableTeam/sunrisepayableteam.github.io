@@ -3242,7 +3242,6 @@ var TMAN = (function () {
     var c = el('div', 'tm-credit'); c.appendChild(el('i', '', initials(by)));
     var t = el('div'); t.appendChild(el('small', '', 'إعداد'));
     t.appendChild(el('b', '', by));
-    t.appendChild(el('span', '', 'شكرًا على مجهودك في إعداد الدليل ده ومساعدة زمايلك.'));
     c.appendChild(t); return c;
   }
   function secName(k) { var n = k; (state.data.secs || []).forEach(function (s) { if (s[0] === k) n = s[1]; }); return n; }
@@ -3320,8 +3319,8 @@ var TMAN = (function () {
     var who = {}, order = [];
     d.guides.forEach(function (g) { if (!isPerson(g.by)) return; if (!who[g.by]) { who[g.by] = []; order.push(g.by); } who[g.by].push(g.t); });
     if (order.length) {
-      m.appendChild(el('h3', '', 'شكر وتقدير'));
-      m.appendChild(el('p', '', 'الدليل ده اتعمل بمجهود زمايلنا في قسم المدفوعات. شكرًا لكل واحد فيهم على وقته وخبرته.'));
+      m.appendChild(el('h3', '', 'فريق إعداد الدليل'));
+      m.appendChild(el('p', '', 'الأدلة دي من إعداد زمايلنا في قسم المدفوعات.'));
       var th = el('div', 'tm-thanks');
       order.forEach(function (n) { var c = el('div', 'tm-th'); c.appendChild(el('b', '', n)); c.appendChild(el('span', '', who[n].join(' · '))); th.appendChild(c); });
       m.appendChild(th);
