@@ -177,7 +177,7 @@
       withSuccessHandler: function (f) { ok = f; return r; },
       withFailureHandler: function (f) { fail = f; return r; }
     };
-    ['getOptions', 'getNotices', 'changePassword', 'registerPrints', 'teamFind', 'teamLetter', 'supStatement', 'supStatementAll', 'supCheques', 'teamOpen', 'teamChangePassword', 'teamSearch', 'teamDash'].forEach(function (fn) {
+    ['getOptions', 'getNotices', 'changePassword', 'registerPrints', 'teamFind', 'teamLetter', 'supStatement', 'supStatementAll', 'supCheques', 'teamOpen', 'teamChangePassword', 'teamSearch', 'teamDash', 'teamManual'].forEach(function (fn) {
       r[fn] = function () {
         var args = Array.prototype.slice.call(arguments), S = ok, F = fail;
         fetch(API_URL, { method: 'POST', body: JSON.stringify({ fn: fn, args: args }), credentials: 'omit', redirect: 'follow' })
@@ -2613,7 +2613,7 @@ initStmPages();
       { k: 'not', t: 'إشعارات الخصم', d: 'إشعارات الخصم تحت حساب الضريبة' },
       { k: 'chq', t: 'تتبع الشيكات', d: 'حالة شيكات المورد ومستند الاستلام' },
       { k: 'letter', t: 'خطاب دخول مورد', d: 'عرض أو إصدار خطاب الدخول للمورد' },
-      { k: 'manual', t: 'دليل الإجراءات', d: 'قريبًا', off: true }
+      { k: 'manual', t: 'دليل الإجراءات', d: 'إجراءات المدفوعات والأكواد والمراجع' }
     ];
     var home = mk('div', { id: 'thHome', style: 'display:none' });
     var hTop = mk('div', { 'class': 'th-top' });
@@ -2670,6 +2670,16 @@ initStmPages();
     function pickKind(x) {
       if (x.off) return;
       kind = x.k;
+      if (x.k === 'manual') {                        // TEAM MANUAL v1: الدليل بيفتح ملء الشاشة فوق البوابة
+        if (typeof TMAN === 'undefined') { console.error(TAG + ' ' + new Date().toISOString() + ' TMAN module missing'); return; }
+        TMAN.open({
+          pw: function () { return tpw.value; },
+          api: function (fn, args) {
+            return new Promise(function (res, rej) { var r = google.script.run.withSuccessHandler(res).withFailureHandler(rej); r[fn].apply(r, args); });
+          }
+        });
+        return;
+      }
       if (x.k === 'letter') { stage('letter'); if (lq) lq.focus(); return; }
       sTitle.textContent = x.t; list.textContent = ''; say(sMsg, ''); q.value = '';
       stage('search'); q.focus();
@@ -3156,5 +3166,276 @@ var TDASH = (function () {
 })();
 
 </script>
+<!-- TEAM MANUAL v1 (2026-12-21): مكتبة الإجراءات — بتفتح من كارت "دليل الإجراءات" في صفحة الفريق -->
+<script>
+/* ---------- TEAM MANUAL v1 (2026-12-21) ----------
+ * TMAN.open({ api: api, pw: function () { return <باسورد العضو>; } })
+ * api(fn, args) بترجع Promise وبتنادي teamManual على السيرفر. المحتوى مش موجود في الصفحة العامة،
+ * بيوصل من السيرفر بعد التحقق من الباسورد بس.
+ * الألوان: أبيض + أسود + أزرق البوابة (#8FB3E3) ودرجاته. كل الـ CSS جوه #tmOv.
+ * كل النصوص بتتحط بـ textContent (مفيش innerHTML لأي محتوى).
+ */
+var TMAN = (function () {
+  'use strict';
+  var CSS = [
+    '#tmOv{position:fixed;inset:0;z-index:99990;background:#fff;color:#111;overflow:auto;direction:rtl;text-align:right;font-family:inherit;line-height:1.75;--b:#8FB3E3;--b2:#d6e4f6;--b3:#eef4fb}',
+    '#tmOv *{box-sizing:border-box}#tmOv button{font:inherit;cursor:pointer}',
+    '#tmOv .tm-bar{position:sticky;top:0;z-index:2;background:#111;color:#fff;display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 16px}',
+    '#tmOv .tm-bar h1{font-size:17px;margin:0;flex:0 0 auto}#tmOv .tm-bar small{opacity:.6;font-size:11.5px}',
+    '#tmOv .tm-q{flex:1 1 220px;height:38px;border-radius:9px;border:1px solid #333;background:#1c1c1c;color:#fff;padding:0 12px;font:inherit;font-size:14px}',
+    '#tmOv .tm-btn{height:38px;padding:0 14px;border-radius:9px;border:1px solid #444;background:transparent;color:#fff;font-size:13.5px}',
+    '#tmOv .tm-btn.pri{background:var(--b);border-color:var(--b);color:#111;font-weight:600}',
+    '#tmOv .tm-wrap{display:grid;grid-template-columns:250px minmax(0,1fr);gap:24px;max-width:1240px;margin:0 auto;padding:18px 16px 60px}',
+    '#tmOv aside{position:sticky;top:70px;align-self:start;max-height:calc(100vh - 90px);overflow:auto;border-inline-end:1px solid var(--b2);padding-inline-end:12px}',
+    '#tmOv .tm-sec{font-size:12px;opacity:.6;margin:14px 0 4px}',
+    '#tmOv .tm-nav{display:block;width:100%;text-align:right;border:0;background:transparent;color:#111;padding:6px 10px;border-radius:8px;font-size:13.5px}',
+    '#tmOv .tm-nav:hover{background:var(--b3)}#tmOv .tm-nav.on{background:#111;color:#fff}',
+    '#tmOv h2{font-size:22px;margin:0 0 4px}#tmOv h3{font-size:17px;margin:22px 0 8px;padding-bottom:4px;border-bottom:2px solid var(--b2)}#tmOv h4{font-size:15px;margin:16px 0 6px}',
+    '#tmOv .tm-meta{font-size:12.5px;opacity:.65;margin-bottom:6px}#tmOv .tm-sum{background:var(--b3);border-radius:10px;padding:10px 14px;margin:10px 0 14px;font-size:14px}',
+    '#tmOv .tm-toc{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}#tmOv .tm-toc button{border:1px solid var(--b2);background:#fff;border-radius:999px;padding:3px 12px;font-size:12.5px;color:#111}',
+    '#tmOv .tm-toc button:hover{border-color:var(--b)}',
+    '#tmOv p{margin:6px 0}#tmOv ul,#tmOv ol{margin:6px 0;padding-inline-start:22px}#tmOv li{margin:3px 0}',
+    '#tmOv .tm-chk{list-style:none;padding:0}#tmOv .tm-chk li{position:relative;padding-inline-start:26px}',
+    '#tmOv .tm-chk li:before{content:"";position:absolute;right:0;top:6px;width:14px;height:14px;border:2px solid #111;border-radius:3px}',
+    '#tmOv .tm-note{border-inline-start:4px solid var(--b);background:var(--b3);padding:8px 12px;border-radius:0;margin:10px 0;font-size:14px}',
+    '#tmOv .tm-tw{overflow-x:auto;margin:8px 0}#tmOv table{border-collapse:collapse;width:100%;font-size:13px}',
+    '#tmOv th{background:#111;color:#fff;padding:8px 10px;text-align:right;white-space:nowrap}#tmOv td{padding:7px 10px;border-bottom:1px solid var(--b2);vertical-align:top}',
+    '#tmOv tr:nth-child(even) td{background:#fafcff}#tmOv td,#tmOv th{text-align:right}',
+    '#tmOv .tm-stop{border:2px solid #111;border-radius:12px;padding:4px 12px 10px;margin:14px 0}#tmOv h3.tm-stop,#tmOv h4.tm-stop{border:0;margin-bottom:0}',
+    '#tmOv .tm-tag{display:inline-block;font-size:11.5px;border:1px solid #111;border-radius:999px;padding:0 10px;margin-inline-start:8px;vertical-align:middle;font-weight:400}',
+    '#tmOv .tm-prop{opacity:.8;border-inline-start:3px dashed var(--b);padding-inline-start:10px}',
+    '#tmOv .tm-mask{font-size:11.5px;opacity:.6;margin:-2px 0 8px}',
+    '#tmOv .tm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin:8px 0 16px}',
+    '#tmOv .tm-card{border:1px solid var(--b2);border-radius:12px;padding:12px 14px;background:#fff;text-align:right;color:#111;min-height:96px}',
+    '#tmOv .tm-card:hover{border-color:#111}#tmOv .tm-card b{display:block;font-size:14.5px;margin-bottom:4px}#tmOv .tm-card span{font-size:12.5px;opacity:.7;line-height:1.6;display:block}',
+    '#tmOv .tm-flow{display:flex;flex-direction:column;gap:8px;margin:8px 0 18px}',
+    '#tmOv .tm-st{border:1px solid var(--b2);border-radius:12px;overflow:hidden}',
+    '#tmOv .tm-st>button{display:flex;gap:12px;align-items:center;width:100%;border:0;background:#fff;color:#111;padding:10px 12px;text-align:right}',
+    '#tmOv .tm-st>button i{flex:0 0 30px;height:30px;border-radius:8px;background:#111;color:#fff;font-style:normal;display:flex;align-items:center;justify-content:center;font-weight:600}',
+    '#tmOv .tm-st>button b{font-size:14.5px}#tmOv .tm-st>button span{display:block;font-size:12.5px;opacity:.65}',
+    '#tmOv .tm-sd{display:none;padding:4px 16px 14px;background:var(--b3)}#tmOv .tm-st.open .tm-sd{display:block}',
+    '#tmOv .tm-sd .tm-two{display:grid;grid-template-columns:1fr 1fr;gap:10px}',
+    '#tmOv .tm-links{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}#tmOv .tm-links button{border:1px solid #111;background:#fff;color:#111;border-radius:999px;padding:2px 12px;font-size:12.5px}',
+    '#tmOv .tm-hit{border:1px solid var(--b2);border-radius:10px;padding:10px 12px;margin:8px 0;background:#fff;width:100%;text-align:right;color:#111}',
+    '#tmOv .tm-hit b{display:block}#tmOv .tm-hit span{font-size:13px;opacity:.75}#tmOv mark{background:var(--b);color:#111;border-radius:3px;padding:0 2px}',
+    '#tmOv .tm-msg{padding:40px;text-align:center;opacity:.7}#tmOv .tm-err{background:var(--b3);border-radius:12px;padding:14px;margin:20px auto;max-width:560px;text-align:center}',
+    '#tmOv .tm-roles td.y{font-weight:700}#tmOv .tm-roles td.n{opacity:.35}',
+    '#tmOv .tm-tog{display:none;width:100%;height:40px;border:1px solid #111;border-radius:9px;background:#fff;color:#111;margin-bottom:8px}',
+    '@media(max-width:860px){#tmOv .tm-wrap{display:block}#tmOv aside{position:static;max-height:none;border:0;padding:0;margin-bottom:12px}#tmOv .tm-tog{display:block}#tmOv aside:not(.open) .tm-nav,#tmOv aside:not(.open) .tm-sec{display:none}#tmOv .tm-sd .tm-two{grid-template-columns:1fr}}',
+    '@media print{#tmOv{position:static;overflow:visible}#tmOv .tm-bar,#tmOv aside,#tmOv .tm-toc{display:none!important}#tmOv .tm-wrap{display:block;padding:0}}'
+  ].join('\n');
+
+  var state = { data: null, pwUsed: null, view: null, ov: null, main: null, side: null, q: null };
+  function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined && txt !== null) e.textContent = txt; return e; }
+  function logErr(where, e) { console.error('[TMAN] ' + new Date().toISOString() + ' ' + where + ': ' + (e && e.message ? e.message : e)); }
+  function guide(id) { var g = null; (state.data.guides || []).forEach(function (x) { if (x.id === id) g = x; }); return g; }
+  function secName(k) { var n = k; (state.data.secs || []).forEach(function (s) { if (s[0] === k) n = s[1]; }); return n; }
+
+  /* ---------- blocks ---------- */
+  function renderBlocks(box, blocks) {
+    var stopBox = null, propBox = null;
+    blocks.forEach(function (b, i) {
+      var target = box;
+      if (b.prop) { if (!propBox) { propBox = el('div', 'tm-prop'); box.appendChild(propBox); } target = propBox; } else propBox = null;
+      if (b.t === 'h') stopBox = null;                 // البوكس بيقفل عند أول عنوان بعده
+      if (b.k === 'stop' && b.t === 'h') { stopBox = el('div', 'tm-stop'); target.appendChild(stopBox); }
+      if (stopBox) target = stopBox;
+      var n;
+      if (b.t === 'h') {
+        n = el(b.l <= 2 ? 'h3' : 'h4', '', b.x); n.id = 'tmH' + i;
+        if (b.tag) n.appendChild(el('span', 'tm-tag', b.tag));
+      } else if (b.t === 'p') n = el('p', '', b.x);
+      else if (b.t === 'note') n = el('div', 'tm-note', b.x);
+      else if (b.t === 'ul' || b.t === 'ol' || b.t === 'chk') {
+        n = el(b.t === 'ol' ? 'ol' : 'ul', b.t === 'chk' ? 'tm-chk' : '');
+        if (b.t === 'ol' && b.st) n.setAttribute('start', String(b.st));
+        b.i.forEach(function (x) { n.appendChild(el('li', '', x)); });
+      } else if (b.t === 'tbl') {
+        n = el('div', 'tm-tw'); var t = el('table'), th = el('thead'), tr = el('tr');
+        b.h.forEach(function (x) { tr.appendChild(el('th', '', x)); }); th.appendChild(tr); t.appendChild(th);
+        var tb = el('tbody');
+        b.r.forEach(function (r) { var row = el('tr'); r.forEach(function (x) { row.appendChild(el('td', '', x)); }); tb.appendChild(row); });
+        t.appendChild(tb); n.appendChild(t);
+      } else { logErr('render', 'unknown block type ' + b.t); return; }
+      target.appendChild(n);
+      if (b.masked) target.appendChild(el('div', 'tm-mask', 'أرقام الحسابات ظاهرة للمشرف والمالك بس.'));
+    });
+  }
+
+  /* ---------- views ---------- */
+  function setNav(key) { state.side.querySelectorAll('.tm-nav').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-k') === key); }); }
+  function clearMain() { state.main.textContent = ''; state.ov.scrollTop = 0; }
+
+  function showHome() {
+    state.view = { k: 'home' }; setNav('home'); clearMain();
+    var m = state.main, d = state.data;
+    m.appendChild(el('h2', '', 'دليل إجراءات قسم المدفوعات'));
+    m.appendChild(el('div', 'tm-meta', d.v + ' · للاستخدام الداخلي لفريق الحسابات'));
+    m.appendChild(el('h3', '', 'دورة الصرف خطوة بخطوة'));
+    var fl = el('div', 'tm-flow');
+    d.flow.forEach(function (s, i) {
+      var st = el('div', 'tm-st'), hd = el('button'); hd.type = 'button';
+      hd.appendChild(el('i', '', String(i + 1)));
+      var tt = el('div'); tt.appendChild(el('b', '', s.t)); tt.appendChild(el('span', '', s.goal)); hd.appendChild(tt);
+      hd.onclick = function () { st.classList.toggle('open'); };
+      st.appendChild(hd);
+      var sd = el('div', 'tm-sd'), two = el('div', 'tm-two');
+      [['المستندات', s.docs], ['الشروط والضوابط', s.rules]].forEach(function (p) {
+        var c = el('div'); c.appendChild(el('h4', '', p[0])); var ul = el('ul'); p[1].forEach(function (x) { ul.appendChild(el('li', '', x)); }); c.appendChild(ul); two.appendChild(c);
+      });
+      sd.appendChild(two); sd.appendChild(el('p', '', 'المسؤول: ' + s.who));
+      if (s.g && s.g.length) {
+        var ln = el('div', 'tm-links'); ln.appendChild(el('span', '', 'الأدلة: '));
+        s.g.forEach(function (id) { var g = guide(id); if (!g) { logErr('flow', 'missing guide ' + id); return; } var b = el('button', '', g.t); b.type = 'button'; b.onclick = function () { showGuide(id); }; ln.appendChild(b); });
+        sd.appendChild(ln);
+      }
+      st.appendChild(sd); fl.appendChild(st);
+    });
+    m.appendChild(fl);
+
+    m.appendChild(el('h3', '', 'ابدأ هنا (لو أنت جديد في القسم)'));
+    m.appendChild(cards(d.start.map(guide).filter(Boolean)));
+    d.secs.forEach(function (s) {
+      var gs = d.guides.filter(function (g) { return g.sec === s[0]; });
+      if (!gs.length) return;
+      m.appendChild(el('h3', '', s[1])); m.appendChild(cards(gs));
+    });
+
+    m.appendChild(el('h3', '', 'مصفوفة الصلاحيات'));
+    var tw = el('div', 'tm-tw tm-roles'), t = el('table'), th = el('thead'), tr = el('tr');
+    tr.appendChild(el('th', '', 'الإجراء')); d.roles.cols.forEach(function (c) { tr.appendChild(el('th', '', c)); }); th.appendChild(tr); t.appendChild(th);
+    var tb = el('tbody');
+    d.roles.rows.forEach(function (r) { var row = el('tr'); row.appendChild(el('td', '', r[0])); r.slice(1).forEach(function (v) { row.appendChild(el('td', v ? 'y' : 'n', v ? '✓' : '—')); }); tb.appendChild(row); });
+    t.appendChild(tb); tw.appendChild(t); m.appendChild(tw);
+  }
+  function cards(list) {
+    var g = el('div', 'tm-grid');
+    list.forEach(function (x) { var c = el('button', 'tm-card'); c.type = 'button'; c.appendChild(el('b', '', x.t)); c.appendChild(el('span', '', x.sum || secName(x.sec))); c.onclick = function () { showGuide(x.id); }; g.appendChild(c); });
+    return g;
+  }
+
+  function showGuide(id, hl) {
+    var g = guide(id); if (!g) { logErr('showGuide', 'no guide ' + id); return; }
+    state.view = { k: 'guide', id: id }; setNav(id); clearMain();
+    var m = state.main;
+    m.appendChild(el('div', 'tm-meta', secName(g.sec)));
+    m.appendChild(el('h2', '', g.t));
+    var meta = [g.upd ? 'آخر تحديث: ' + g.upd : '', g.by ? 'إعداد: ' + g.by : '', g.src ? 'المصدر: ' + g.src : ''].filter(Boolean).join(' · ');
+    if (meta) m.appendChild(el('div', 'tm-meta', meta));
+    if (g.sum) m.appendChild(el('div', 'tm-sum', g.sum));
+    var toc = el('div', 'tm-toc'), body = el('div');
+    g.b.forEach(function (b, i) {
+      if (b.t === 'h' && b.l <= 2) { var x = el('button', '', b.x); x.type = 'button'; x.onclick = function () { var h = document.getElementById('tmH' + i); if (h) h.scrollIntoView({ behavior: 'smooth', block: 'start' }); }; toc.appendChild(x); }
+    });
+    if (toc.children.length > 1) m.appendChild(toc);
+    renderBlocks(body, g.b); m.appendChild(body);
+    if (hl) highlight(body, hl);
+  }
+
+  function norm(s) { return String(s || '').toLowerCase().replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[\u064B-\u0652]/g, ''); }
+  function blockText(b) {
+    if (b.t === 'tbl') return b.h.join(' ') + ' ' + b.r.map(function (r) { return r.join(' '); }).join(' ');
+    if (b.i) return b.i.join(' '); return b.x || '';
+  }
+  function showSearch(w) {
+    var nw = norm(w.trim()); if (nw.length < 2) { showHome(); return; }
+    state.view = { k: 'search', w: w }; setNav(''); clearMain();
+    var m = state.main, hits = [];
+    state.data.guides.forEach(function (g) {
+      var found = [], tl = norm(g.t + ' ' + (g.sum || ''));
+      g.b.forEach(function (b) { var tx = blockText(b); if (norm(tx).indexOf(nw) >= 0) found.push(tx); });
+      if (found.length || tl.indexOf(nw) >= 0) hits.push({ g: g, f: found });
+    });
+    m.appendChild(el('h2', '', 'نتائج البحث'));
+    m.appendChild(el('div', 'tm-meta', hits.length ? hits.length + ' دليل فيه "' + w.trim() + '"' : 'مفيش نتائج لـ "' + w.trim() + '"'));
+    hits.forEach(function (h) {
+      var b = el('button', 'tm-hit'); b.type = 'button';
+      b.appendChild(el('b', '', h.g.t + ' (' + h.f.length + ')'));
+      if (h.f[0]) { var s = h.f[0], p = norm(s).indexOf(nw), a = Math.max(0, p - 60); b.appendChild(el('span', '', (a ? '… ' : '') + s.slice(a, a + 180) + (s.length > a + 180 ? ' …' : ''))); }
+      b.onclick = function () { showGuide(h.g.id, w.trim()); };
+      m.appendChild(b);
+    });
+    highlight(m, w.trim());
+  }
+  function highlight(root, w) {
+    var nw = norm(w); if (nw.length < 2) return;
+    var it = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), nodes = [], n, first = null;
+    while ((n = it.nextNode())) if (n.data.length === norm(n.data).length && norm(n.data).indexOf(nw) >= 0) nodes.push(n);
+    nodes.forEach(function (tn) {
+      var p = norm(tn.data).indexOf(nw), mid = tn.splitText(p); mid.splitText(w.length);
+      var mk = el('mark', '', mid.data); mid.parentNode.replaceChild(mk, mid); if (!first) first = mk;
+    });
+    if (first && state.view.k === 'guide') setTimeout(function () { first.scrollIntoView({ block: 'center' }); }, 50);
+  }
+
+  /* ---------- print the open page (popup = works inside the Sites frame too) ---------- */
+  function printView() {
+    var w = null;
+    try { w = window.open('', '_blank'); } catch (e) { logErr('print popup', e); }
+    if (!w) { window.print(); return; }
+    var d = w.document;
+    d.open(); d.write('<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>دليل الإجراءات</title></head><body></body></html>'); d.close();
+    var st = d.createElement('style');
+    st.textContent = CSS.replace(/@media print\{[^\n]*\}\}/, '') + '\n#tmOv{position:static;overflow:visible}#tmOv .tm-wrap{display:block;padding:0}body{margin:16px;font-family:Tahoma,Arial,sans-serif}#tmOv .tm-stop,#tmOv table{break-inside:avoid}';
+    d.head.appendChild(st);
+    var ov = d.createElement('div'); ov.id = 'tmOv'; var wr = d.createElement('div'); wr.className = 'tm-wrap';
+    wr.appendChild(d.importNode(state.main, true)); ov.appendChild(wr); d.body.appendChild(ov);
+    ov.querySelectorAll('.tm-toc').forEach(function (x) { x.remove(); });
+    ov.querySelectorAll('.tm-st').forEach(function (x) { x.classList.add('open'); });
+    setTimeout(function () { w.focus(); w.print(); }, 300);
+  }
+
+  /* ---------- shell ---------- */
+  function build() {
+    if (!document.getElementById('tm-css')) { var s = el('style'); s.id = 'tm-css'; s.textContent = CSS; document.head.appendChild(s); }
+    var ov = el('div'); ov.id = 'tmOv'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', 'دليل الإجراءات');
+    var bar = el('div', 'tm-bar'), back = el('button', 'tm-btn', '← رجوع للبوابة'); back.type = 'button'; back.onclick = close;
+    var t = el('h1', '', 'دليل الإجراءات'), q = el('input', 'tm-q'); q.type = 'search'; q.placeholder = 'ابحث في كل الأدلة (مثال: DM114، نموذج 41، Covering، READY)'; q.maxLength = 60;
+    var pr = el('button', 'tm-btn pri', 'طباعة / PDF'); pr.type = 'button'; pr.onclick = printView;
+    bar.appendChild(back); bar.appendChild(t); bar.appendChild(q); bar.appendChild(pr); ov.appendChild(bar);
+    var wrap = el('div', 'tm-wrap'), side = el('aside'), main = el('main');
+    wrap.appendChild(side); wrap.appendChild(main); ov.appendChild(wrap);
+    document.body.appendChild(ov);
+    var timer = null;
+    q.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(function () { showSearch(q.value); }, 250); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && state.ov && state.ov.style.display !== 'none') close(); });
+    state.ov = ov; state.main = main; state.side = side; state.q = q;
+  }
+  function buildSide() {
+    var s = state.side, d = state.data; s.textContent = '';
+    var tog = el('button', 'tm-tog', '☰ كل الأدلة'); tog.type = 'button'; tog.onclick = function () { s.classList.toggle('open'); }; s.appendChild(tog);
+    function nav(k, txt, fn) { var b = el('button', 'tm-nav', txt); b.type = 'button'; b.setAttribute('data-k', k); b.onclick = function () { state.q.value = ''; s.classList.remove('open'); fn(); }; s.appendChild(b); }
+    nav('home', 'الرئيسية: دورة الصرف', showHome);
+    d.secs.forEach(function (sec) {
+      var gs = d.guides.filter(function (g) { return g.sec === sec[0]; }); if (!gs.length) return;
+      s.appendChild(el('div', 'tm-sec', sec[1]));
+      gs.forEach(function (g) { nav(g.id, g.t, function () { showGuide(g.id); }); });
+    });
+  }
+  function close() {
+    if (state.ov) state.ov.style.display = 'none';
+    document.documentElement.style.overflow = ''; document.body.style.overflow = '';
+  }
+
+  function open(opt) {
+    if (!opt || typeof opt.api !== 'function' || typeof opt.pw !== 'function') throw new Error('TMAN.open: api and pw are required');
+    if (!state.ov) build();
+    state.ov.style.display = '';
+    document.documentElement.style.overflow = 'hidden'; document.body.style.overflow = 'hidden';
+    var pw = opt.pw();
+    if (state.data && state.pwUsed === pw) { state.q.focus(); return; }   // نفس العضو: المحتوى محمّل
+    state.data = null; state.side.textContent = ''; state.main.textContent = '';
+    state.main.appendChild(el('div', 'tm-msg', 'جاري تحميل الدليل...'));
+    opt.api('teamManual', [pw]).then(function (r) {
+      if (!r || !r.ok || !r.manual) { fail(r && r.msg ? r.msg : 'تعذّر تحميل الدليل. يُرجى المحاولة مرة أخرى.'); return; }
+      state.data = r.manual; state.pwUsed = pw;
+      buildSide(); showHome();
+    }).catch(function (e) { logErr('teamManual', e); fail('تعذّر الاتصال بالخادم. يُرجى المحاولة مرة أخرى.'); });
+  }
+  function fail(msg) { state.main.textContent = ''; state.main.appendChild(el('div', 'tm-err', msg)); }
+  return { open: open, close: close };
+})();
+</script>
+
 </body>
 </html>
