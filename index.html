@@ -3196,6 +3196,44 @@ var TCHQ = (function () {
   }
 })();
 </script>
+<!-- LOGIN FULL v1 (22-12-2026): both sign-in screens fill the whole screen (two halves, bigger text and boxes). Computers only; phones keep the old layout -->
+<style id="sxLoginFull">
+@media screen and (min-width:821px){
+  html body.sx-dark .sx-tools,html body:not(.sx-app):has(#teamCard[data-stage="login"]) .sx-tools{position:absolute;top:0;left:0;right:0;z-index:5}
+  html body.sx-dark>.wrap,html body:not(.sx-app):not(.sx-dark):has(#teamCard[data-stage="login"])>.wrap{display:flex;flex-direction:column;max-width:none !important;padding:0 !important}
+  html body.sx-dark #formArea.narrow:not([style*="none"]),html body:not(.sx-app):not(.sx-dark):has(#teamCard[data-stage="login"]) #formArea.narrow:not([style*="none"]){flex:1 0 auto;display:flex;max-width:none !important;width:100%;margin:0}
+
+  /* supplier: the form on one half, "what you will find" on the other */
+  html body.sx-dark .sx-row{flex:1;width:100%;max-width:none !important;margin:0 !important;padding:0 !important;gap:0;grid-template-columns:minmax(0,1fr) minmax(0,1fr) !important;align-items:stretch}
+  html body.sx-dark .sx-row:has(.sx-steps.sx-hide){grid-template-columns:minmax(0,1fr) !important}
+  html body.sx-dark .sx-col{align-self:center;justify-self:center;box-sizing:border-box;width:min(560px,100%);padding:clamp(20px,4vh,56px) 32px}
+  html body.sx-dark .sx-logoD{height:clamp(84px,14vh,150px) !important;margin-bottom:clamp(10px,2vh,24px)}
+  html body.sx-dark #formArea h1{font-size:clamp(28px,4.4vh,44px) !important}
+  html body.sx-dark #formArea .sub{font-size:clamp(14px,1.9vh,18px) !important;margin-bottom:clamp(12px,2.4vh,28px) !important}
+  html body.sx-dark .sx-steps:not(.sx-hide){justify-self:stretch;width:auto;margin:0 !important;min-height:0 !important;border:0;border-inline-start:1px solid rgba(143,179,227,.25);border-radius:0;background:rgba(143,179,227,.07);padding:clamp(56px,8vh,90px) clamp(32px,6vw,120px);justify-content:center}
+  html body.sx-dark .sx-steps h3{font-size:clamp(20px,3.2vh,32px);margin-bottom:clamp(16px,3.6vh,40px)}
+  html body.sx-dark .sx-st{gap:18px;margin-bottom:clamp(14px,3.4vh,38px)}
+  html body.sx-dark .sx-st b{flex-basis:clamp(34px,5vh,48px);height:clamp(34px,5vh,48px);font-size:clamp(16px,2.2vh,20px);border-radius:12px}
+  html body.sx-dark .sx-st strong{font-size:clamp(16px,2.4vh,22px)}
+  html body.sx-dark .sx-st span{font-size:clamp(13.5px,1.8vh,17px)}
+  html body.sx-dark .sx-safe{margin-top:0;font-size:clamp(12.5px,1.6vh,15px);padding-top:clamp(12px,2.4vh,24px)}
+
+  /* accounts team: the form on one half, the logo and the title on the other */
+  html body:not(.sx-app):not(.sx-dark):has(#teamCard[data-stage="login"]) .sx-row{flex:1;display:flex;align-items:stretch;width:100%;max-width:none;margin:0}
+  html body:not(.sx-app):not(.sx-dark) .sx-col:has(>#teamCard[data-stage="login"]){flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:1fr auto 1fr;text-align:center !important;background:linear-gradient(to right,rgba(143,179,227,.07) 50%,transparent 50%)}
+  html[dir="ltr"] body:not(.sx-app):not(.sx-dark) .sx-col:has(>#teamCard[data-stage="login"]){background:linear-gradient(to left,rgba(143,179,227,.07) 50%,transparent 50%)}
+  html body:not(.sx-app):not(.sx-dark) .sx-col:has(>#teamCard[data-stage="login"])>.sx-logoD[src]{display:block !important;grid-column:2;grid-row:1;align-self:end;height:clamp(110px,22vh,220px) !important;margin:0 auto 24px}
+  html body:not(.sx-app):not(.sx-dark) .sx-col:has(>#teamCard[data-stage="login"])>h1{text-align:center !important;grid-column:2;grid-row:2;font-size:clamp(30px,5vh,48px) !important}
+  html body:not(.sx-app):not(.sx-dark) .sx-col:has(>#teamCard[data-stage="login"])>.sub{display:none}
+  html body #teamCard[data-stage="login"]{grid-column:1;grid-row:1 / span 3;align-self:center;justify-self:center;box-sizing:border-box;width:min(560px,calc(100% - 64px));text-align:start;background:transparent !important;border:0 !important}
+  html body #teamCard[data-stage="login"]>.t{font-size:clamp(17px,2.6vh,24px);margin-bottom:12px}
+
+  html body #loginCard label,html body #changeCard label,html body #teamCard[data-stage="login"] label{font-size:clamp(13px,1.8vh,16px)}
+  html body #loginCard input,html body #changeCard input,html body #teamCard[data-stage="login"] input{min-height:clamp(46px,6.6vh,62px);font-size:clamp(16px,2vh,19px)}
+  html body #loginCard .go,html body #changeCard .go,html body #teamCard[data-stage="login"] .go{min-height:clamp(46px,6.6vh,62px);font-size:clamp(15px,2vh,19px)}
+  html body #loginCard .hint{font-size:clamp(12px,1.6vh,14.5px)}
+}
+</style>
 <!-- EN LEFT v1 (22-12-2026): screens whose data is English (supplier / hotel names, amounts) start from the left; Arabic texts keep their own direction -->
 <style id="sxEnLeft">
   body #thChq > div:not(.th-top){direction:ltr;text-align:left}
