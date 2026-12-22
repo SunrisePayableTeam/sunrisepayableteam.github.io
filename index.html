@@ -111,8 +111,11 @@
     </div>
     <div class="card" id="teamCard" style="display:none">
       <div class="t">فريق الحسابات - فتح حساب مورد</div>
-      <label for="tpw">كلمة مرور الفريق</label>
-      <input id="tpw" type="password" autocomplete="off" maxlength="64">
+      <label for="tuser" id="tuserLbl">اسم المستخدم</label>
+      <input id="tuser" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="10" placeholder="M012" style="direction:ltr;text-align:right">
+      <label for="tpass" id="tpassLbl">كلمة المرور</label>
+      <input id="tpass" type="password" autocomplete="off" maxlength="80">
+      <input id="tpw" type="hidden">
       <label for="ttax">كود المورد في SUN (مثال: C0AB1234)</label>
       <input id="ttax" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" style="direction:ltr;text-align:right;text-transform:uppercase">
       <button class="go full" id="tgo">فتح حساب المورد</button>
@@ -1197,6 +1200,16 @@ function initPortal() {
     'فتح حساب المورد': 'Open supplier account',
     'حساب مورد (بالكود)': 'Supplier account (by code)',
     'كلمة مرور الفريق': 'Team password',
+    'اسم المستخدم': 'Username',
+    'تغيير كلمة المرور الخاصة بي': 'Change my password',
+    'حفظ كلمة المرور الجديدة': 'Save new password',
+    'يُرجى إدخال اسم المستخدم (مثال: M012).': 'Please enter your username (example: M012).',
+    'اسم المستخدم غير صحيح. اكتبه بهذا الشكل: M012.': 'The username is not valid. Type it like this: M012.',
+    'يُرجى إدخال كلمة المرور.': 'Please enter your password.',
+    'كلمة المرور 8 أحرف على الأقل ومن غير مسافات.': 'The password is at least 8 characters, with no spaces.',
+    'اكتب كلمة المرور الجديدة وحدها من غير اسم المستخدم.': 'Type the new password alone, without the username.',
+    'تم تغيير كلمة المرور. ادخل الآن باسم المستخدم وكلمة المرور الجديدة.': 'Password changed. Sign in now with your username and the new password.',
+    'اكتب اسم المستخدم وكلمة المرور الحالية بالأعلى، ثم الجديدة هنا. من 8 إلى 40 حرف، فيها حروف وأرقام، من غير مسافات. اسم المستخدم لا يتغير.': 'Type your username and current password above, then the new one here: 8 to 40 characters, letters and digits, no spaces. The username does not change.',
     'رقم تسجيل المورد (9 أرقام)': 'Supplier registration no. (9 digits)',
     'عرض إشعارات المورد': 'Show supplier notices',
     'العودة إلى دخول الموردين': 'Back to supplier sign-in',
@@ -2474,6 +2487,41 @@ initStmPages();
 })();
 </script>
 <script>
+/* TEAM USER v1 (22-12-2026): two boxes instead of one - user (member number, M012) and password under it.
+   #tpw is now a hidden box that keeps "M012-password", so every screen and the server work exactly as before. */
+var TLOGIN = (function () {
+  var u = $('tuser'), p = $('tpass'), full = $('tpw');
+  if (!u || !p || !full) throw new Error('[TEAMUSER] login boxes missing');
+  /** "m12" / "12" / "١٢" -> "M012"; anything else -> '' */
+  function userId(v) {
+    var t = String(v == null ? '' : v).trim().replace(/[\u0660-\u0669]/g, function (d) { return String(d.charCodeAt(0) - 0x0660); });
+    var m = /^[Mm]?(\d{1,3})$/.exec(t);
+    return m ? 'M' + ('00' + m[1]).slice(-3) : '';
+  }
+  /** checks both boxes and fills #tpw. returns '' when good, else the message to show */
+  function sync() {
+    full.value = '';
+    var pw = p.value.trim(), old = /^([Mm]\d{3})\s*-\s*(\S{8,64})$/.exec(pw), id = userId(u.value);
+    // the old one-box form pasted whole: user box empty, or a generated password with the same user in front
+    if (old && (!u.value.trim() || (id === old[1].toUpperCase() && /^[A-Z2-9]{10}$/.test(old[2])))) {
+      id = old[1].toUpperCase(); pw = old[2]; p.value = pw;
+    }
+    if (!u.value.trim() && !id) return 'يُرجى إدخال اسم المستخدم (مثال: M012).';
+    if (!id) return 'اسم المستخدم غير صحيح. اكتبه بهذا الشكل: M012.';
+    u.value = id;
+    if (!pw) return 'يُرجى إدخال كلمة المرور.';
+    if (!/^\S{8,64}$/.test(pw)) return 'كلمة المرور 8 أحرف على الأقل ومن غير مسافات.';
+    full.value = id + '-' + pw;
+    return '';
+  }
+  function clear(keepUser) { p.value = ''; full.value = ''; if (!keepUser) u.value = ''; }
+  u.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); p.focus(); } });
+  // an edited box is not the signed-in member any more
+  [u, p].forEach(function (x) { x.addEventListener('input', function () { full.value = ''; }); });
+  return { sync: sync, clear: clear };
+})();
+</script>
+<script>
 /* TEAMPW v1 (08-12-2026): each accounts-team member changes his own portal password (server: teamChangePassword).
    Current password = the one typed in #tpw (M000-...). The new one is typed WITHOUT the M000- part. */
 (function () {
@@ -2493,7 +2541,7 @@ initStmPages();
     open.appendChild(lnk);
     var box = mk('div', { id: 'tcpBox', style: 'display:none;margin-top:10px;padding-top:10px;border-top:1px solid rgba(143,179,227,.35)' });
     box.appendChild(mk('div', { style: 'font-size:12px;opacity:.8;margin-bottom:6px' },
-      'اكتب كلمة مرورك الحالية كاملة في خانة كلمة المرور بالأعلى، ثم الجديدة هنا من غير رقمك (مثال: لو رقمك M000 والجديدة Abcd1234x، هتدخل بعد كده بـ M000-Abcd1234x). من 8 إلى 40 حرف، فيها حروف وأرقام، من غير مسافات.'));
+      'اكتب اسم المستخدم وكلمة المرور الحالية بالأعلى، ثم الجديدة هنا. من 8 إلى 40 حرف، فيها حروف وأرقام، من غير مسافات. اسم المستخدم لا يتغير.'));
     box.appendChild(mk('label', { 'for': 'tcp1' }, 'كلمة المرور الجديدة'));
     var p1 = mk('input', { id: 'tcp1', type: 'password', autocomplete: 'new-password', maxlength: '40' });
     box.appendChild(p1);
@@ -2529,16 +2577,18 @@ initStmPages();
     } catch (e) { console.error(TAG + ' ' + new Date().toISOString() + ' run wrapper failed: ' + e.message); }
     lnk.addEventListener('click', function () { box.style.display = box.style.display === 'none' ? 'block' : 'none'; say(''); });
     go.addEventListener('click', function () {
-      var cur = tpw.value, a = p1.value, b = p2.value;
-      if (!/^\s*[Mm]\d{3}\s*-\s*\S{8,64}\s*$/.test(cur)) { say('اكتب كلمة مرورك الحالية كاملة في خانة كلمة المرور بالأعلى (مثال: M000-XXXXXXXXXX).'); return; }
+      var bad = tpw.value ? '' : TLOGIN.sync(), cur = tpw.value, a = p1.value, b = p2.value;
+      if (bad) { say(bad); return; }
+      if (/^[Mm]\d{3}\s*-/.test(a)) { say('اكتب كلمة المرور الجديدة وحدها من غير اسم المستخدم.'); return; }
       if (!a || a !== b) { say('كلمة المرور الجديدة وتأكيدها غير متطابقين.'); return; }
       go.disabled = true; say('');
       google.script.run
         .withSuccessHandler(function (r) {
           go.disabled = false;
           if (!r || !r.ok) { say(r && r.msg ? r.msg : 'تعذر تغيير كلمة المرور. يُرجى المحاولة مرة أخرى.'); return; }
-          p1.value = ''; p2.value = ''; tpw.value = '';
-          say(r.msg || 'تم تغيير كلمة المرور.', true);
+          p1.value = ''; p2.value = ''; TLOGIN.clear(true);
+          document.dispatchEvent(new Event('team-pw-changed'));      // TEAM HOME goes back to the sign-in boxes
+          say('تم تغيير كلمة المرور. ادخل الآن باسم المستخدم وكلمة المرور الجديدة.', true);
         })
         .withFailureHandler(function (e) {
           go.disabled = false;
@@ -2561,7 +2611,7 @@ initStmPages();
     var card = $('teamCard'), tpw = $('tpw'), ttax = $('ttax'), lq = $('lq'), supLink = $('supLink'), teamLink = $('teamLink');
     var tabs = card && card.querySelector('.sx-tabs');
     if (!card || !tpw || !ttax || !lq || !tabs || !supLink) { console.error(TAG + ' team elements missing - team home not added'); return; }
-    var lblPw = card.querySelector('label[for="tpw"]'), letterBox = lq.parentNode, notesBox = ttax.parentNode;
+    var loginEls = [$('tuserLbl'), $('tuser'), $('tpassLbl'), $('tpass')], letterBox = lq.parentNode, notesBox = ttax.parentNode;
     tabs.style.display = 'none'; notesBox.style.display = 'none'; letterBox.style.display = 'none';
 
     var css = document.createElement('style'); css.id = 'sxTeamHome';
@@ -2658,7 +2708,8 @@ initStmPages();
     var kind = null;
     function stage(s) {
       var login = s === 'login';
-      [lblPw, tpw, bIn].forEach(function (e) { if (e) e.style.display = login ? '' : 'none'; });
+      loginEls.concat(bIn).forEach(function (e) { e.style.display = login ? '' : 'none'; });
+      if (login && !tpw.value) TLOGIN.clear(true);       // signed out: no password stays in the box
       if (!login) say(inMsg, '');
       home.style.display = s === 'home' ? '' : 'none';
       srch.style.display = s === 'search' ? '' : 'none';
@@ -2686,12 +2737,17 @@ initStmPages();
     }
     bIn.onclick = function () {
       say(inMsg, '');
-      if (!tpw.value) { say(inMsg, 'يُرجى إدخال كلمة المرور الخاصة بك (مثال: M000-XXXXXXXXXX).'); return; }
+      var bad = TLOGIN.sync();
+      if (bad) { say(inMsg, bad); return; }
       bIn.disabled = true;
-      call('teamSearch', [tpw.value, ''], function (o) { bIn.disabled = false; if (o) stage('home'); }, inMsg);
+      call('teamSearch', [tpw.value, ''], function (o) {
+        bIn.disabled = false;
+        if (o && tpw.value) stage('home');
+      }, inMsg);
     };
-    tpw.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); bIn.click(); } });
-    bOut.onclick = function () { tpw.value = ''; kind = null; stage('login'); };
+    $('tpass').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); bIn.click(); } });
+    bOut.onclick = function () { TLOGIN.clear(); kind = null; stage('login'); };
+    document.addEventListener('team-pw-changed', function () { kind = null; stage('login'); });
     bHome.onclick = bHome2.onclick = function () { stage('home'); };
 
     function find() {
@@ -2735,7 +2791,7 @@ initStmPages();
     }
 
     // back to the supplier login clears the team session (the old handler clears the password)
-    supLink.addEventListener('click', function () { kind = null; stage('login'); });
+    supLink.addEventListener('click', function () { TLOGIN.clear(); kind = null; stage('login'); });
     if (teamLink) teamLink.addEventListener('click', function () { stage(tpw.value ? 'home' : 'login'); });
     stage('login');
   } catch (e) {
