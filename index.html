@@ -1890,7 +1890,9 @@ initStmPages();
     SIGNING: ['تحت التوقيع', 'Under signing'],
     READY: ['جاهز للتسليم', 'Ready for collection'],
     DELIVERED: ['تم التسليم', 'Collected'],
+    CLEARED: ['تم الصرف', 'Cashed'],
     delivered60: ['تم التسليم (آخر 60 يومًا)', 'Collected (last 60 days)'],
+    cleared60: ['تم الصرف من البنك (آخر 60 يومًا)', 'Cashed at the bank (last 60 days)'],
     all: ['الكل', 'All'],
     chq: ['شيك رقم ', 'Cheque no. '],
     due: ['مستحقات شهر ', 'Dues for '],
@@ -1942,7 +1944,7 @@ initStmPages();
     'body.sx-chq-on #result > .card, body.sx-chq-on #notices, body.sx-chq-on .sx-dash, body.sx-chq-on #sxStm, body.sx-chq-on #sxHome, body.sx-chq-on .print-block, body.sx-chq-on #sxNavAll{display:none !important}',
     '.cq-h{font-size:24px;font-weight:600;margin:0 0 2px}',
     '.cq-sub{color:#A3AAB8;font-size:13px;margin:0 0 14px}',
-    '.cq-k{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:14px}',
+    '.cq-k{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:14px}',
     '.cq-kc{background:#141925;border:1px solid #262C3A;border-radius:12px;padding:12px 14px}',
     '.cq-kc span{color:#A3AAB8;font-size:12.5px}',
     '.cq-kc b{display:block;font-size:22px;font-weight:600;margin-top:2px}',
@@ -1963,6 +1965,7 @@ initStmPages();
     '.cq-c.on-SIGNING{background:#E8EAEE;border-color:#E8EAEE;color:#0D1018}',
     '.cq-c.on-READY{background:#2EA043;border-color:#2EA043;color:#fff}',
     '.cq-c.on-DELIVERED{background:#2F81F7;border-color:#2F81F7;color:#fff}',
+    '.cq-c.on-CLEARED{background:#8FB3E3;border-color:#8FB3E3;color:#0D1018}',
     '.cq-c.cur{box-shadow:0 0 0 5px rgba(255,255,255,.10)}',
     '.cq-st .a{color:#E8EAEE;font-weight:600}',
     '.cq-st em{font-style:normal;font-size:11px;color:#A3AAB8;margin-top:1px;direction:ltr}',
@@ -1972,6 +1975,7 @@ initStmPages();
     '.cq-pill.SIGNING{border-color:#E8EAEE;color:#E8EAEE}',
     '.cq-pill.READY{border-color:#2EA043;color:#3FB950}',
     '.cq-pill.DELIVERED{border-color:#2F81F7;color:#58A6FF}',
+    '.cq-pill.CLEARED{border-color:#8FB3E3;color:#8FB3E3}',
     '.cq-act{display:flex;justify-content:flex-end}',
     '.cq-empty,.cq-msg{background:#141925;border:1px solid #262C3A;border-radius:12px;padding:18px;color:#A3AAB8;text-align:center}',
     '.cq-msg button{margin-top:10px}',
@@ -2100,15 +2104,15 @@ initStmPages();
     }
     if (data.updated_at) box.appendChild(el('div', 'cq-sub', t('updated') + day(data.updated_at) + ' ' + String(data.updated_at).slice(11, 16)));
     box.appendChild(rulesBox());                                   // RULES v2: instructions first, before the cheques
-    var rows = data.rows || [], sum = { SIGNING: {}, READY: {}, DELIVERED: {} }, cnt = { SIGNING: 0, READY: 0, DELIVERED: 0 };
+    var rows = data.rows || [], sum = { SIGNING: {}, READY: {}, DELIVERED: {}, CLEARED: {} }, cnt = { SIGNING: 0, READY: 0, DELIVERED: 0, CLEARED: 0 };   // CLEARED v1 (22-12-2026)
     rows.forEach(function (r) {
       if (!cnt.hasOwnProperty(r.status)) { console.error('initCheques: unknown status ' + r.status); return; }
       cnt[r.status]++; sum[r.status][r.currency] = (sum[r.status][r.currency] || 0) + Number(r.amount);
     });
     var k = el('div', 'cq-k');
-    ['SIGNING', 'READY', 'DELIVERED'].forEach(function (s) {
+    ['SIGNING', 'READY', 'DELIVERED', 'CLEARED'].forEach(function (s) {
       var c = el('div', 'cq-kc');
-      c.appendChild(el('span', '', s === 'DELIVERED' ? t('delivered60') : t(s)));
+      c.appendChild(el('span', '', s === 'DELIVERED' ? t('delivered60') : s === 'CLEARED' ? t('cleared60') : t(s)));
       c.appendChild(el('b', '', String(cnt[s])));
       Object.keys(sum[s]).forEach(function (cur) { c.appendChild(el('small', '', money(sum[s][cur], cur))); });
       k.appendChild(c);
@@ -2124,7 +2128,7 @@ initStmPages();
     }
 
     var f = el('div', 'cq-f');
-    ['ALL', 'SIGNING', 'READY', 'DELIVERED'].forEach(function (s) {
+    ['ALL', 'SIGNING', 'READY', 'DELIVERED', 'CLEARED'].forEach(function (s) {
       var b = el('button', filt === s ? 'on' : '', s === 'ALL' ? t('all') : t(s)); b.type = 'button';
       b.onclick = function () { filt = s; show(); };
       f.appendChild(b);
@@ -2133,18 +2137,19 @@ initStmPages();
 
     var shown = rows.filter(function (r) { return filt === 'ALL' || r.status === filt; });
     if (!shown.length) box.appendChild(el('div', 'cq-empty', t('noneF')));
-    var step = { SIGNING: 1, READY: 2, DELIVERED: 3 };
+    var step = { SIGNING: 1, READY: 2, DELIVERED: 3, CLEARED: 4 };
     var ICONS = {
       SIGNING: '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>',
       READY: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
-      DELIVERED: '<svg viewBox="0 0 24 24"><path d="M12 4v10M7.5 9.5L12 14l4.5-4.5"/><path d="M4 17v3h16v-3"/></svg>'
+      DELIVERED: '<svg viewBox="0 0 24 24"><path d="M12 4v10M7.5 9.5L12 14l4.5-4.5"/><path d="M4 17v3h16v-3"/></svg>',
+      CLEARED: '<svg viewBox="0 0 24 24"><path d="M4 10l8-5 8 5z"/><path d="M6 10v8M10 10v8M14 10v8M18 10v8M4 20h16"/></svg>'
     };
     shown.forEach(function (r) {
       var row = el('div', 'cq-row'), a = el('div', 'cq-info'), tl = el('div', 'cq-tl'), z = el('div', 'cq-money'), act = el('div', 'cq-act');
       a.appendChild(el('div', 'cq-t1', t('chq') + r.cheque + ' — ' + (r.hotel_name || r.hotel)));
       a.appendChild(el('div', 'cq-t2', t('due') + month(r.month)));
-      var dates = { SIGNING: r.created_at, READY: r.approved_at, DELIVERED: r.delivered_on };
-      ['SIGNING', 'READY', 'DELIVERED'].forEach(function (s, i) {
+      var dates = { SIGNING: r.created_at, READY: r.approved_at, DELIVERED: r.delivered_on, CLEARED: r.cleared_on };
+      ['SIGNING', 'READY', 'DELIVERED', 'CLEARED'].forEach(function (s, i) {
         var done = i < step[r.status], cur = s === r.status;
         var st = el('div', 'cq-st' + (i + 1 < step[r.status] ? ' dn' : ''));
         var c = el('div', 'cq-c' + (done ? ' on-' + s : '') + (cur ? ' cur' : ''));
@@ -2608,11 +2613,11 @@ var TLOGIN = (function () {
    TCHQ.open({api, pw, openSupplier}) / TCHQ.back() (true = moved one step back inside the screen) / TCHQ.reset(). */
 var TCHQ = (function () {
   var TAG = '[TEAMCHQ]', PAGE = 100, TOP = 15;
-  var ST = ['تحت التوقيع', 'جاهز للتسليم', 'تم التسليم'];
+  var ST = ['تحت التوقيع', 'جاهز للتسليم', 'تم التسليم', 'تم الصرف'];   // 3 = cashed at the bank (daily bank situation files)
   var MON = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
   var SHORT = { GBH: 'Garden', MPH: 'Mamlouk', CBH: 'Crystal', HOH: 'Holidays', RMH: 'Makadi', TRH: 'Tucana', SHH: 'Meraki', AJH: 'Aqua Joy',
     GSH: 'Alma Bay', ARH: 'Anjum', CPH: 'Alora', DRH: 'Solara', RVH: 'Serano', LJH: 'Azalea', CAH: 'Cardina', CBS: 'Juman', MBH: 'Makadi Boutique' };
-  var box = null, opt = null, d = null, hotel = null, shownRows = PAGE, allSup = false, seq = 0;   // hotel: null = cards, -1 = all, else index
+  var box = null, opt = null, d = null, hotel = null, shownRows = PAGE, allSup = false, seq = 0, stF = -1;   // hotel: null = cards, -1 = all, else index
   var inp, msg, body;
 
   function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; }
@@ -2635,6 +2640,8 @@ var TCHQ = (function () {
       '#thChq .tc-card.all i,#thChq .tc-card.all b{color:#0D1018}#thChq .tc-card.none{opacity:.5}',
       '#thChq .tc-f{display:flex;gap:8px;margin:4px 0 12px}#thChq .tc-f input{flex:1;min-width:0}#thChq .tc-f .go{flex:none;padding:0 18px}',
       '#thChq .tc-sum{font-size:13px;opacity:.85;margin:0 0 12px;line-height:1.8}',
+      '#thChq .tc-sts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:12px}@media (max-width:600px){#thChq .tc-sts{grid-template-columns:1fr 1fr}}',
+      '#thChq .tc-sts .tc-card{padding:10px 12px}#thChq .tc-sts .tc-card i{font-size:19px}#thChq .tc-sts .tc-card small{direction:ltr}#thChq .tc-sts .tc-card.on{border-color:#8FB3E3;background:rgba(143,179,227,.22)}',
       '#thChq .tc-box{border:1px solid rgba(143,179,227,.35);border-radius:12px;padding:14px;margin-bottom:12px}',
       '#thChq .tc-box h4{margin:0 0 2px;font-size:14.5px}#thChq .tc-hint{font-size:12px;opacity:.65;margin-bottom:10px}',
       '#thChq .tc-bar{display:grid;grid-template-columns:150px 1fr 48px;gap:10px;align-items:center;width:100%;padding:5px 0;border:0;background:none;color:inherit;font:inherit;font-size:13px;text-align:start;cursor:pointer}',
@@ -2716,7 +2723,7 @@ var TCHQ = (function () {
   // ---- 2) one hotel / all hotels ----
   var out;
   function pick(i) {
-    hotel = i; shownRows = PAGE; allSup = false; body.textContent = '';
+    hotel = i; shownRows = PAGE; allSup = false; stF = -1; body.textContent = '';
     var top = el('div', 'th-top');
     top.appendChild(el('b', '', i < 0 ? 'جميع الفنادق' : hName(i)));
     var b = btn('linkbtn', 'تغيير الفندق', cards); b.id = 'tcHotels'; top.appendChild(b); body.appendChild(top);
@@ -2750,12 +2757,23 @@ var TCHQ = (function () {
     out.textContent = '';
     if (!mine.length || (!rows.length && one < 0)) { out.appendChild(el('div', 'tc-box', hit ? 'لا توجد شيكات لهذا المورد في الاختيار الحالي.' : 'لا توجد شيكات لهذا الفندق.')); return; }
 
-    var cur = {}, st = [0, 0, 0], sups = {};
-    rows.forEach(function (r) { cur[r[5]] = (cur[r[5]] || 0) + r[4]; st[r[6]]++; sups[d.g[r[1]]] = 1; });
+    var cur = {}, st = [0, 0, 0, 0], stE = [0, 0, 0, 0], sups = {};
+    rows.forEach(function (r) { cur[r[5]] = (cur[r[5]] || 0) + r[4]; st[r[6]]++; if (r[5] === 'EGP') stE[r[6]] += r[4]; sups[d.g[r[1]]] = 1; });
     out.appendChild(el('div', 'tc-sum', (one >= 0 ? oneName + (oneName.indexOf(d.codes[one].code) < 0 ? ' (' + d.codes[one].code + ')' : '') + ' — ' : '') + 'عدد الشيكات: ' + num(rows.length) +
       (one < 0 ? ' · الموردين: ' + num(Object.keys(sups).length) : '') +
-      ' · ' + ST.map(function (s, i) { return s + ': ' + num(st[i]); }).join(' · ') +
       Object.keys(cur).sort(function (a, b) { return a === 'EGP' ? -1 : b === 'EGP' ? 1 : a < b ? -1 : 1; }).map(function (c) { return ' · \u2066' + money(cur[c]) + ' ' + c + '\u2069'; }).join('')));
+    var sc = el('div', 'tc-sts');
+    ST.forEach(function (s, i) {
+      var b = btn('tc-card' + (stF === i ? ' on' : '') + (st[i] ? '' : ' none'), undefined, function () { stF = stF === i ? -1 : i; shownRows = PAGE; allSup = false; draw(); });
+      b.setAttribute('aria-pressed', String(stF === i));
+      b.appendChild(el('b', '', s)); b.appendChild(el('i', '', num(st[i]))); b.appendChild(el('small', '', money(stE[i]) + ' EGP')); sc.appendChild(b);
+    });
+    out.appendChild(sc);
+    if (stF >= 0) {
+      var only = function (r) { return r[6] === stF; };
+      mine = mine.filter(only); rows = rows.filter(only);
+      if (!mine.length) { out.appendChild(el('div', 'tc-box', 'لا توجد شيكات بحالة "' + ST[stF] + '" في الاختيار الحالي.')); return; }
+    }
     chart(mine, rows, hit, one);
     if (rows.length) table(rows);
     else out.appendChild(el('div', 'tc-box', 'لا توجد شيكات لهذا المورد في ' + hName(hotel) + '.'));
@@ -2795,7 +2813,7 @@ var TCHQ = (function () {
     rows.slice(0, shownRows).forEach(function (r) {
       var tr = el('tr'), s = d.sup[r[1]], c = el('td');
       c.appendChild(btn('tc-sup', s[1], function () { say(''); opt.openSupplier(s[0], msg); })); c.appendChild(el('small', '', s[0])); tr.appendChild(c);
-      [['الفندق', hName(r[0])], ['رقم الشيك', r[2], 1], ['مستحقات شهر', MON[+r[3].slice(5) - 1] + ' ' + r[3].slice(0, 4)], ['المبلغ', money(r[4]) + ' ' + r[5], 1], ['الحالة', ST[r[6]]]].forEach(function (x) {
+      [['الفندق', hName(r[0])], ['رقم الشيك', r[2], 1], ['مستحقات شهر', MON[+r[3].slice(5) - 1] + ' ' + r[3].slice(0, 4)], ['المبلغ', money(r[4]) + ' ' + r[5], 1], ['الحالة', ST[r[6]] + (r[7] ? ' ' + r[7].slice(8) + '/' + r[7].slice(5, 7) : '')]].forEach(function (x) {
         var td = el('td', 'nw'); td.setAttribute('data-l', x[0]); td.appendChild(el('span', x[2] ? 'l' : '', x[1])); tr.appendChild(td);
       });
       tb.appendChild(tr);
