@@ -180,7 +180,7 @@
       withSuccessHandler: function (f) { ok = f; return r; },
       withFailureHandler: function (f) { fail = f; return r; }
     };
-    ['getOptions', 'getNotices', 'changePassword', 'registerPrints', 'teamFind', 'teamLetter', 'supStatement', 'supStatementAll', 'supCheques', 'teamOpen', 'teamChangePassword', 'teamSearch', 'teamDash', 'teamManual'].forEach(function (fn) {
+    ['getOptions', 'getNotices', 'changePassword', 'registerPrints', 'teamFind', 'teamLetter', 'supStatement', 'supStatementAll', 'supCheques', 'teamOpen', 'teamChangePassword', 'teamSearch', 'teamDash', 'teamManual', 'teamChqList'].forEach(function (fn) {
       r[fn] = function () {
         var args = Array.prototype.slice.call(arguments), S = ok, F = fail;
         fetch(API_URL, { method: 'POST', body: JSON.stringify({ fn: fn, args: args }), credentials: 'omit', redirect: 'follow' })
@@ -2603,6 +2603,213 @@ var TLOGIN = (function () {
 })();
 </script>
 <script>
+/* TEAM CHEQUES v1 (22-12-2026): accounts team -> "تتبع الشيكات" -> a card per hotel (+ all hotels) -> list of all cheques,
+   supplier box and a chart of the number of cheques. One server call (teamChqList); every filter after that is done here.
+   TCHQ.open({api, pw, openSupplier}) / TCHQ.back() (true = moved one step back inside the screen) / TCHQ.reset(). */
+var TCHQ = (function () {
+  var TAG = '[TEAMCHQ]', PAGE = 100, TOP = 15;
+  var ST = ['تحت التوقيع', 'جاهز للتسليم', 'تم التسليم'];
+  var MON = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+  var SHORT = { GBH: 'Garden', MPH: 'Mamlouk', CBH: 'Crystal', HOH: 'Holidays', RMH: 'Makadi', TRH: 'Tucana', SHH: 'Meraki', AJH: 'Aqua Joy',
+    GSH: 'Alma Bay', ARH: 'Anjum', CPH: 'Alora', DRH: 'Solara', RVH: 'Serano', LJH: 'Azalea', CAH: 'Cardina', CBS: 'Juman', MBH: 'Makadi Boutique' };
+  var box = null, opt = null, d = null, hotel = null, shownRows = PAGE, allSup = false, seq = 0;   // hotel: null = cards, -1 = all, else index
+  var inp, msg, body;
+
+  function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; }
+  function btn(cls, txt, fn) { var b = el('button', cls, txt); b.type = 'button'; b.onclick = fn; return b; }
+  function num(n) { return n.toLocaleString('en-US'); }
+  function money(n) { return n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function hName(i) { var h = d.hotels[i]; return SHORT[h[0]] || h[1]; }
+  function norm(s) { return String(s).toLowerCase().replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, ' ').trim(); }
+  function say(t) { msg.textContent = t || ''; msg.style.display = t ? 'block' : 'none'; }
+
+  function css() {
+    if (document.getElementById('tcCss')) return;
+    var s = el('style'); s.id = 'tcCss';
+    s.textContent = [
+      '#thChq .tc-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:10px;margin-top:10px}',
+      '#thChq .tc-card{display:flex;flex-direction:column;gap:4px;align-items:flex-start;padding:12px 14px;border:1px solid rgba(143,179,227,.35);border-radius:12px;background:rgba(143,179,227,.06);color:inherit;font:inherit;text-align:start;cursor:pointer}',
+      '#thChq .tc-card:hover,#thChq .tc-card:focus-visible{border-color:#8FB3E3}',
+      '#thChq .tc-card b{font-size:14px}#thChq .tc-card i{font-style:normal;font-size:22px;font-weight:700;color:#8FB3E3}#thChq .tc-card small{opacity:.7;font-size:11.5px}',
+      '#thChq .tc-card.all{grid-column:1/-1;flex-direction:row;align-items:center;justify-content:space-between;background:#8FB3E3;border-color:#8FB3E3;color:#0D1018}',
+      '#thChq .tc-card.all i,#thChq .tc-card.all b{color:#0D1018}#thChq .tc-card.none{opacity:.5}',
+      '#thChq .tc-f{display:flex;gap:8px;margin:4px 0 12px}#thChq .tc-f input{flex:1;min-width:0}#thChq .tc-f .go{flex:none;padding:0 18px}',
+      '#thChq .tc-sum{font-size:13px;opacity:.85;margin:0 0 12px;line-height:1.8}',
+      '#thChq .tc-box{border:1px solid rgba(143,179,227,.35);border-radius:12px;padding:14px;margin-bottom:12px}',
+      '#thChq .tc-box h4{margin:0 0 2px;font-size:14.5px}#thChq .tc-hint{font-size:12px;opacity:.65;margin-bottom:10px}',
+      '#thChq .tc-bar{display:grid;grid-template-columns:150px 1fr 48px;gap:10px;align-items:center;width:100%;padding:5px 0;border:0;background:none;color:inherit;font:inherit;font-size:13px;text-align:start;cursor:pointer}',
+      '#thChq .tc-bar[disabled]{cursor:default;opacity:1}#thChq .tc-bar>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+      '#thChq .tc-bar u{display:block;height:14px;border-radius:4px;background:rgba(143,179,227,.12);text-decoration:none;overflow:hidden}',
+      '#thChq .tc-bar u s{display:block;height:100%;border-radius:4px;background:#8FB3E3}#thChq .tc-bar.dim u s{background:rgba(143,179,227,.4)}',
+      '#thChq .tc-bar:not([disabled]):hover u s{background:#fff}#thChq .tc-n{direction:ltr;text-align:left;font-weight:600}',
+      '#thChq .tc-tw{overflow-x:auto}#thChq table{width:100%;border-collapse:collapse;font-size:12.5px}',
+      '#thChq table,#thChq tr,#thChq tr:nth-child(even),#thChq tr:nth-child(even) td{background:transparent !important}',
+      '#thChq th{text-align:start !important;font-weight:600;padding:8px 6px;border:0 !important;border-bottom:1px solid #8FB3E3 !important;background:transparent !important;color:#8FB3E3;white-space:nowrap}',
+      '#thChq td{padding:8px 6px;border:0 !important;border-bottom:1px solid rgba(143,179,227,.18) !important;vertical-align:top;text-align:start !important}#thChq tbody tr:hover td{background:rgba(143,179,227,.08) !important}#thChq td.nw{white-space:nowrap}',
+      '#thChq td .l{direction:ltr;unicode-bidi:isolate}#thChq td small{display:block;opacity:.65}',
+      '#thChq .tc-sup{border:0;background:none;color:#8FB3E3;font:inherit;padding:0;text-align:start;cursor:pointer;text-decoration:underline;text-underline-offset:3px}',
+      '#thChq .tc-more{margin-top:10px}',
+      '@media (max-width:600px){#thChq .tc-bar{grid-template-columns:104px 1fr 40px;font-size:12px}#thChq table,#thChq tbody,#thChq tr,#thChq td{display:block}#thChq thead{display:none}',
+      '#thChq tr{padding:10px 0;border-bottom:1px solid rgba(143,179,227,.25)}#thChq td{border:0 !important;padding:2px 0}#thChq td[data-l]:before{content:attr(data-l) ": ";opacity:.65}#thChq td small{display:inline;margin-inline-start:6px}}'
+    ].join('\n');
+    document.head.appendChild(s);
+  }
+
+  function open(host, o) {
+    if (!host || !o || typeof o.api !== 'function' || typeof o.pw !== 'function' || typeof o.openSupplier !== 'function') throw new Error('TCHQ.open: api, pw and openSupplier are required');
+    css(); reset(); box = host; opt = o;
+    msg = el('div', 'msg'); msg.setAttribute('role', 'alert'); msg.style.display = 'none';
+    body = el('div'); box.textContent = ''; box.appendChild(msg); box.appendChild(body);
+    body.appendChild(el('div', 'tc-hint', 'جارٍ تحميل الشيكات...'));
+    var my = ++seq;
+    o.api('teamChqList', [o.pw()]).then(function (r) {
+      if (my !== seq) return;
+      body.textContent = '';
+      if (!r || !r.ok) { say(r && r.msg ? r.msg : 'تعذّر تحميل الشيكات. يُرجى المحاولة مرة أخرى.'); return; }
+      if (!Array.isArray(r.hotels) || !Array.isArray(r.sup) || !Array.isArray(r.rows)) throw new Error('bad reply shape');
+      d = r;
+      d.rows.sort(function (a, b) { return a[0] - b[0] || (a[3] < b[3] ? 1 : a[3] > b[3] ? -1 : 0) || (d.sup[a[1]][1] < d.sup[b[1]][1] ? -1 : 1); });
+      d.key = d.sup.map(function (s) { return norm(s[0] + ' ' + s[1]); });
+      groups(); cards();
+    }).catch(function (e) {
+      if (my !== seq) return;
+      console.error(TAG + ' ' + new Date().toISOString() + ' teamChqList failed: ' + (e && e.message));
+      body.textContent = ''; say('تعذّر الاتصال بالخدمة. يُرجى المحاولة بعد قليل.');
+    });
+  }
+
+  /** one SUN code can carry several names (C0GU0001): the list shows each cheque's own name, the chart groups by code */
+  function groups() {
+    var g = {}, c = {};
+    d.codes = []; d.g = d.sup.map(function (s) { if (!(s[0] in g)) { g[s[0]] = d.codes.length; d.codes.push({ code: s[0], names: {}, label: '' }); } return g[s[0]]; });
+    d.rows.forEach(function (r) { c[r[1]] = (c[r[1]] || 0) + 1; });
+    d.sup.forEach(function (s, i) { var n = d.codes[d.g[i]].names, k = norm(s[1]); if (!n[k]) n[k] = [0, s[1]]; n[k][0] += c[i] || 0; });
+    d.codes.forEach(function (x) {
+      var ks = Object.keys(x.names).sort(function (a, b) { return x.names[b][0] - x.names[a][0]; });
+      x.label = ks.length > 3 ? x.code + ' (عدة أسماء)' : x.names[ks[0]][1];
+    });
+  }
+
+  // ---- 1) hotel cards ----
+  function cards() {
+    hotel = null; say(''); body.textContent = '';
+    var cnt = d.hotels.map(function () { return [0, 0]; });
+    d.rows.forEach(function (r) { cnt[r[0]][0]++; if (r[6] === 1) cnt[r[0]][1]++; });
+    body.appendChild(el('div', 'tc-hint', 'اختر فندقًا أو جميع الفنادق'));
+    var g = el('div', 'tc-cards');
+    var a = btn('tc-card all', undefined, function () { pick(-1); });
+    a.appendChild(el('b', '', 'جميع الفنادق')); a.appendChild(el('i', '', num(d.rows.length))); g.appendChild(a);
+    d.hotels.forEach(function (h, i) {
+      var b = btn('tc-card' + (cnt[i][0] ? '' : ' none'), undefined, function () { pick(i); });
+      b.setAttribute('data-h', h[0]);
+      b.appendChild(el('b', '', hName(i))); b.appendChild(el('i', '', num(cnt[i][0])));
+      b.appendChild(el('small', '', cnt[i][1] ? 'منها ' + num(cnt[i][1]) + ' جاهز للتسليم' : (cnt[i][0] ? 'شيك' : 'لا توجد شيكات')));
+      g.appendChild(b);
+    });
+    body.appendChild(g);
+    foot(body);
+  }
+  function foot(p) {
+    p.appendChild(el('div', 'tc-hint', 'آخر تحديث: ' + d.at + (d.bad ? ' · ' + num(d.bad) + ' سطر بياناته ناقصة وغير محسوب' : ''))).style.marginTop = '12px';
+  }
+
+  // ---- 2) one hotel / all hotels ----
+  var out;
+  function pick(i) {
+    hotel = i; shownRows = PAGE; allSup = false; body.textContent = '';
+    var top = el('div', 'th-top');
+    top.appendChild(el('b', '', i < 0 ? 'جميع الفنادق' : hName(i)));
+    var b = btn('linkbtn', 'تغيير الفندق', cards); b.id = 'tcHotels'; top.appendChild(b); body.appendChild(top);
+    var l = el('label', '', 'المورد: الكود أو جزء من الاسم (فارغ = الكل)'); l.htmlFor = 'tcSup'; body.appendChild(l);
+    var f = el('div', 'tc-f');
+    inp = el('input'); inp.id = 'tcSup'; inp.type = 'text'; inp.autocomplete = 'off'; inp.maxLength = 60; inp.spellcheck = false;
+    var t = 0;
+    inp.oninput = function () { clearTimeout(t); t = setTimeout(function () { shownRows = PAGE; allSup = false; draw(); }, 150); };
+    f.appendChild(inp); f.appendChild(btn('go', 'الكل', function () { setSup(''); })); body.appendChild(f);
+    out = el('div'); body.appendChild(out);
+    draw(); window.scrollTo(0, 0);
+  }
+  function setSup(v) { inp.value = v; shownRows = PAGE; allSup = false; draw(); }
+
+  /** supplier indexes that match the box; null = all */
+  function match() {
+    var q = norm(inp.value), hit = {}, exact = {};
+    if (!q) return null;
+    d.sup.forEach(function (s, i) { if (norm(s[0]) === q) exact[i] = 1; else if (d.key[i].indexOf(q) >= 0) hit[i] = 1; });
+    return Object.keys(exact).length ? exact : hit;
+  }
+
+  function draw() {
+    if (hotel === null || !d) return;
+    var hit = match(), mine = d.rows.filter(function (r) { return !hit || hit[r[1]]; });
+    var rows = hotel < 0 ? mine : mine.filter(function (r) { return r[0] === hotel; });
+    // one = the box points at a single SUN code (whatever the names on it)
+    var seen = {}, one = -1, who = {};
+    if (hit) { mine.forEach(function (r) { seen[d.g[r[1]]] = 1; who[d.sup[r[1]][1]] = 1; }); if (Object.keys(seen).length === 1) one = +Object.keys(seen)[0]; }
+    var oneName = one < 0 ? '' : (Object.keys(who).length === 1 ? Object.keys(who)[0] : d.codes[one].label);
+    out.textContent = '';
+    if (!mine.length || (!rows.length && one < 0)) { out.appendChild(el('div', 'tc-box', hit ? 'لا توجد شيكات لهذا المورد في الاختيار الحالي.' : 'لا توجد شيكات لهذا الفندق.')); return; }
+
+    var cur = {}, st = [0, 0, 0], sups = {};
+    rows.forEach(function (r) { cur[r[5]] = (cur[r[5]] || 0) + r[4]; st[r[6]]++; sups[d.g[r[1]]] = 1; });
+    out.appendChild(el('div', 'tc-sum', (one >= 0 ? oneName + (oneName.indexOf(d.codes[one].code) < 0 ? ' (' + d.codes[one].code + ')' : '') + ' — ' : '') + 'عدد الشيكات: ' + num(rows.length) +
+      (one < 0 ? ' · الموردين: ' + num(Object.keys(sups).length) : '') +
+      ' · ' + ST.map(function (s, i) { return s + ': ' + num(st[i]); }).join(' · ') +
+      Object.keys(cur).sort(function (a, b) { return a === 'EGP' ? -1 : b === 'EGP' ? 1 : a < b ? -1 : 1; }).map(function (c) { return ' · \u2066' + money(cur[c]) + ' ' + c + '\u2069'; }).join('')));
+    chart(mine, rows, hit, one);
+    if (rows.length) table(rows);
+    else out.appendChild(el('div', 'tc-box', 'لا توجد شيكات لهذا المورد في ' + hName(hotel) + '.'));
+  }
+
+  function chart(mine, rows, hit, one) {
+    var byHotel = one >= 0 || (hotel < 0 && !hit), src = byHotel ? mine : rows, c = {};
+    src.forEach(function (r) { var k = byHotel ? r[0] : d.g[r[1]]; c[k] = (c[k] || 0) + 1; });
+    var list = Object.keys(c).map(function (i) { return { i: +i, n: c[i] }; });
+    list.sort(byHotel ? function (a, b) { return a.i - b.i; } : function (a, b) { return b.n - a.n || (d.codes[a.i].label < d.codes[b.i].label ? -1 : 1); });
+    var max = Math.max.apply(null, list.map(function (x) { return x.n; })), b = el('div', 'tc-box'); b.id = 'tcChart';
+    b.appendChild(el('h4', '', byHotel ? (one >= 0 ? 'عدد شيكات المورد في كل فندق' : 'عدد الشيكات لكل فندق') : 'عدد الشيكات لكل مورد'));
+    b.appendChild(el('div', 'tc-hint', byHotel ? (one >= 0 ? 'في كل الفنادق المتاحة لك' : 'اضغط على فندق لعرض شيكاته') : 'الأكبر أولًا · اضغط على مورد لعرض شيكاته فقط'));
+    var show = byHotel || allSup ? list : list.slice(0, TOP);
+    show.forEach(function (x) {
+      var name = byHotel ? hName(x.i) : d.codes[x.i].label;
+      var r = btn('tc-bar' + (one >= 0 && hotel >= 0 && x.i !== hotel ? ' dim' : ''), undefined, byHotel ? (one >= 0 ? null : function () { pick(x.i); }) : function () { setSup(d.codes[x.i].code); });
+      if (byHotel && one >= 0) r.disabled = true;
+      r.title = name + ': ' + num(x.n) + ' شيك';
+      r.appendChild(el('span', '', name));
+      var u = el('u'), s = el('s'); s.style.width = Math.max(x.n / max * 100, 1) + '%'; u.appendChild(s); r.appendChild(u);
+      r.appendChild(el('span', 'tc-n', num(x.n))); b.appendChild(r);
+    });
+    if (show.length < list.length) {
+      var rest = list.slice(TOP).reduce(function (a, x) { return a + x.n; }, 0);
+      b.appendChild(btn('linkbtn tc-more', 'عرض باقي الموردين (' + num(list.length - TOP) + ' مورد، ' + num(rest) + ' شيك)', function () { allSup = true; draw(); }));
+    }
+    out.appendChild(b);
+  }
+
+  function table(rows) {
+    var b = el('div', 'tc-box'); b.id = 'tcList';
+    b.appendChild(el('h4', '', 'قائمة الشيكات')); b.appendChild(el('div', 'tc-hint', 'اضغط على اسم المورد لفتح صفحة شيكاته ومستند الاستلام'));
+    var w = el('div', 'tc-tw'), t = el('table'), h = el('thead'), hr = el('tr'), tb = el('tbody');
+    ['المورد', 'الفندق', 'رقم الشيك', 'مستحقات شهر', 'المبلغ', 'الحالة'].forEach(function (x) { hr.appendChild(el('th', '', x)); });
+    h.appendChild(hr); t.appendChild(h); t.appendChild(tb); w.appendChild(t); b.appendChild(w);
+    rows.slice(0, shownRows).forEach(function (r) {
+      var tr = el('tr'), s = d.sup[r[1]], c = el('td');
+      c.appendChild(btn('tc-sup', s[1], function () { say(''); opt.openSupplier(s[0], msg); })); c.appendChild(el('small', '', s[0])); tr.appendChild(c);
+      [['الفندق', hName(r[0])], ['رقم الشيك', r[2], 1], ['مستحقات شهر', MON[+r[3].slice(5) - 1] + ' ' + r[3].slice(0, 4)], ['المبلغ', money(r[4]) + ' ' + r[5], 1], ['الحالة', ST[r[6]]]].forEach(function (x) {
+        var td = el('td', 'nw'); td.setAttribute('data-l', x[0]); td.appendChild(el('span', x[2] ? 'l' : '', x[1])); tr.appendChild(td);
+      });
+      tb.appendChild(tr);
+    });
+    if (rows.length > shownRows) b.appendChild(btn('linkbtn tc-more', 'عرض المزيد (يظهر ' + num(shownRows) + ' من ' + num(rows.length) + ')', function () { shownRows += PAGE; draw(); }));
+    foot(b); out.appendChild(b);
+  }
+
+  function back() { if (hotel === null || !d) return false; cards(); return true; }
+  function reset() { seq++; d = null; hotel = null; if (box) box.textContent = ''; }
+  return { open: open, back: back, reset: reset };
+})();
+</script>
+<script>
 /* TEAM HOME v1 (09-12-2026): accounts team -> password -> home with service cards -> search supplier (SUN code / name / tax no.)
    -> open him straight on the chosen service. Server: teamSearch(pw, q) (q empty = password check), teamOpen(pw, code). */
 (function () {
@@ -2661,7 +2868,7 @@ var TLOGIN = (function () {
     var KINDS = [
       { k: 'stm', t: 'كشف الحساب', d: 'حركة حساب المورد الشهرية مع كل فندق' },
       { k: 'not', t: 'إشعارات الخصم', d: 'إشعارات الخصم تحت حساب الضريبة' },
-      { k: 'chq', t: 'تتبع الشيكات', d: 'حالة شيكات المورد ومستند الاستلام' },
+      { k: 'chq', t: 'تتبع الشيكات', d: 'شيكات كل فندق أو مورد ومستند الاستلام' },
       { k: 'letter', t: 'خطاب دخول مورد', d: 'عرض أو إصدار خطاب الدخول للمورد' },
       { k: 'manual', t: 'دليل الإجراءات', d: 'إجراءات المدفوعات والأكواد والمراجع' }
     ];
@@ -2701,7 +2908,12 @@ var TLOGIN = (function () {
     card.insertBefore(lTop, letterBox);
 
     var hint = supLink.parentNode;
-    card.insertBefore(home, hint); card.insertBefore(srch, hint);
+    // ---- cheques: hotel cards -> list + chart (TEAM CHEQUES v1) ----
+    var cWrap = mk('div', { id: 'thChq', style: 'display:none' }), cTop = mk('div', { 'class': 'th-top' }), cHost = mk('div');
+    cTop.appendChild(mk('b', {}, 'تتبع الشيكات'));
+    var bHome3 = mk('button', { type: 'button', 'class': 'linkbtn' }, 'الرئيسية');
+    cTop.appendChild(bHome3); cWrap.appendChild(cTop); cWrap.appendChild(cHost);
+    card.insertBefore(home, hint); card.insertBefore(srch, hint); card.insertBefore(cWrap, hint);
     // the change-password link only makes sense before / right after signing in
     var tcpOpen = $('tcpOpen'), tcpRow = tcpOpen ? tcpOpen.parentNode : null, tcpBox = $('tcpBox');
 
@@ -2713,6 +2925,8 @@ var TLOGIN = (function () {
       if (!login) say(inMsg, '');
       home.style.display = s === 'home' ? '' : 'none';
       srch.style.display = s === 'search' ? '' : 'none';
+      cWrap.style.display = s === 'chqs' ? '' : 'none';
+      if (login) TCHQ.reset();                           // signed out: no cheque data stays in the page
       letterBox.style.display = s === 'letter' ? '' : 'none'; lTop.style.display = s === 'letter' ? '' : 'none';
       if (tcpRow) tcpRow.style.display = (login || s === 'home') ? '' : 'none';
       if (tcpBox && !(login || s === 'home')) tcpBox.style.display = 'none';
@@ -2728,6 +2942,17 @@ var TLOGIN = (function () {
           api: function (fn, args) {
             return new Promise(function (res, rej) { var r = google.script.run.withSuccessHandler(res).withFailureHandler(rej); r[fn].apply(r, args); });
           }
+        });
+        return;
+      }
+      if (x.k === 'chq') {
+        stage('chqs');
+        TCHQ.open(cHost, {
+          pw: function () { return tpw.value; },
+          api: function (fn, args) {
+            return new Promise(function (res, rej) { var r = google.script.run.withSuccessHandler(res).withFailureHandler(rej); r[fn].apply(r, args); });
+          },
+          openSupplier: function (code, msgEl) { open(code, null, msgEl); }
         });
         return;
       }
@@ -2748,7 +2973,7 @@ var TLOGIN = (function () {
     $('tpass').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); bIn.click(); } });
     bOut.onclick = function () { TLOGIN.clear(); kind = null; stage('login'); };
     document.addEventListener('team-pw-changed', function () { kind = null; stage('login'); });
-    bHome.onclick = bHome2.onclick = function () { stage('home'); };
+    bHome.onclick = bHome2.onclick = bHome3.onclick = function () { stage('home'); };
 
     function find() {
       say(sMsg, ''); list.textContent = '';
@@ -2773,8 +2998,8 @@ var TLOGIN = (function () {
     q.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); find(); } });
 
     var NAV = { stm: 'sxNavStm', not: 'sxNavNot', chq: 'sxNavChq' };
-    function open(code, btn) {
-      say(sMsg, '');
+    function open(code, btn, msgEl) {
+      say(msgEl || sMsg, '');
       list.querySelectorAll('button').forEach(function (x) { x.disabled = true; });
       var want = kind;
       call('teamOpen', [tpw.value, code], function (o) {
@@ -2787,7 +3012,7 @@ var TLOGIN = (function () {
           if (b && !b.disabled && b.style.display !== 'none') b.click();
           else if (want !== 'not') console.warn(TAG + ' ' + want + ' is not available for ' + code + ' - stayed on the first page');
         }, 60);
-      }, sMsg);
+      }, msgEl || sMsg);
     }
 
     // back to the supplier login clears the team session (the old handler clears the password)
@@ -3565,6 +3790,7 @@ var TMAN = (function () {
       else if (s === 'change') { if (typeof showLogin !== 'function') throw new Error('showLogin missing'); showLogin(); }
       else if (s === 'team-search') click(topBtn('thSearch'), 'thSearch home');
       else if (s === 'team-letter') click(visibleTop(), 'letter home');
+      else if (s === 'team-chqs') { if (!TCHQ.back()) click(topBtn('thChq'), 'thChq home'); }
       else if (s === 'team-home') click(topBtn('thHome'), 'thHome out');
       else if (s.indexOf('team-') === 0) click($('supLink'), 'supLink');
     } catch (e) { err('back from ' + s + ': ' + e.message + ' - reloading'); location.reload(); }
