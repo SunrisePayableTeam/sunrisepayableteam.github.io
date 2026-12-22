@@ -3196,6 +3196,26 @@ var TCHQ = (function () {
   }
 })();
 </script>
+<!-- EN LEFT v1 (22-12-2026): screens whose data is English (supplier / hotel names, amounts) start from the left; Arabic texts keep their own direction -->
+<style id="sxEnLeft">
+  body #thChq > div:not(.th-top){direction:ltr;text-align:left}
+  body #thChq .tc-sum{direction:rtl;text-align:left}
+  body #thChq .tc-hint,body #thChq h4,body #thChq label,body #thChq .tc-card b,body #thChq .tc-card small,body #thChq .tc-more,body #thChq .tc-md button{unicode-bidi:plaintext;text-align:left}
+  body #thChq label{direction:ltr}
+  body #thChq #tcSup,body #thSearch .th-row input,body #lq{text-align:left}
+  body #thChq .tc-bar>span:first-child{text-align:left}
+  body #thChq .tc-bar .tc-n{text-align:right}
+  body #thList,body #thSearch .th-row,body #lres>div{direction:ltr;text-align:left}
+  body .td-root .td-body{direction:ltr;text-align:left}
+  body .td-root .td-body h3,body .td-root .td-hint,body .td-root .td-note,body .td-root .td-kpi span,body .td-root .td-kpi i,body .td-root .td-hb>span:first-child{unicode-bidi:plaintext;text-align:left}
+  body .td-root th,body .td-root td:not(.td-msg){text-align:left}
+  body .td-root .td-hb .td-v{text-align:right}
+  body .td-root .td-hb{grid-template-columns:minmax(100px,34%) 1fr 66px}
+  body .td-root .td-hb>span:first-child{white-space:normal;overflow:visible;overflow-wrap:anywhere;line-height:1.4}
+  body #thChq td[data-l]:before{direction:ltr;unicode-bidi:isolate}
+  body #tmOv table.en{direction:ltr}
+  body #tmOv table.en th,body #tmOv table.en td{text-align:left}
+</style>
 <!-- TEAM DASHBOARD v1 (2026-12-17): لوحة الشيكات تحت كروت صفحة الفريق -->
 <script>
 /* ---------- TEAM DASHBOARD v1 (2026-12-16): الشيكات بالشهور والموردين والفنادق ----------
@@ -3595,6 +3615,9 @@ var TMAN = (function () {
         b.h.forEach(function (x) { tr.appendChild(el('th', '', x)); }); th.appendChild(tr); t.appendChild(th);
         var tb = el('tbody');
         b.r.forEach(function (r) { var row = el('tr'); r.forEach(function (x) { row.appendChild(el('td', '', x)); }); tb.appendChild(row); });
+        var en = 0, ar = 0;                            // EN LEFT v1: a table with mostly English cells starts from the left
+        b.r.forEach(function (r) { r.forEach(function (x) { if (/[\u0600-\u06FF]/.test(x)) ar++; else if (/[A-Za-z]/.test(x)) en++; }); });
+        if (en > ar) t.className = 'en';
         t.appendChild(tb); n.appendChild(t);
       } else { logErr('render', 'unknown block type ' + b.t); return; }
       target.appendChild(n);
