@@ -2652,6 +2652,10 @@ var TCHQ = (function () {
       '#thChq .tc-bar{display:grid;grid-template-columns:150px 1fr auto;gap:10px;align-items:center;width:100%;padding:5px 0;border:0;background:none;color:inherit;font:inherit;font-size:13px;text-align:start;cursor:pointer}',
       '#thChq .tc-bars{display:grid;gap:3px}#thChq .tc-bar u.c{height:7px}#thChq .tc-bar u.c s{background:#E8EAEE}#thChq .tc-bar .tc-n{min-width:48px;white-space:nowrap}#thChq .tc-bar.w .tc-n{min-width:118px}#thChq .tc-n small{display:block;font-weight:400;opacity:.75;font-size:11px}',
       '#thChq .tc-bar>span:first-child{text-align:right}',
+      '#thChq .tc-bar.s{grid-template-columns:minmax(150px,34%) 1fr auto}#thChq .tc-bar.s>span:first-child{white-space:normal;overflow:visible;overflow-wrap:anywhere;line-height:1.45}',
+      '@media (min-width:821px){body.tc-wide #formArea{width:calc(100vw - 64px) !important;max-width:none !important;margin-inline:calc(50% - 50vw + 32px) !important}body.tc-wide #formArea .sx-row{max-width:none}',
+      'body.tc-wide #thChq{font-size:14px}body.tc-wide #thChq .tc-cards{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}body.tc-wide #thChq .tc-bar{font-size:14px;grid-template-columns:150px 1fr auto}body.tc-wide #thChq .tc-bar.s{grid-template-columns:clamp(230px,28vw,460px) 1fr auto}',
+      'body.tc-wide #thChq .tc-bar.w .tc-n{min-width:140px}body.tc-wide #thChq table{font-size:13.5px}}',
       '#thChq .tc-md{display:flex;gap:6px;margin:0 0 12px;flex-wrap:wrap}#thChq .tc-md button{border:1px solid rgba(143,179,227,.45);border-radius:999px;background:none;color:inherit;font:inherit;font-size:12.5px;padding:5px 14px;cursor:pointer}#thChq .tc-md button.on{background:#8FB3E3;border-color:#8FB3E3;color:#0D1018;font-weight:600}',
       '#thChq .tc-key{display:flex;gap:14px;font-size:11.5px;opacity:.85;margin-bottom:8px}#thChq .tc-key span:before{content:"";display:inline-block;width:12px;height:7px;border-radius:2px;background:#8FB3E3;margin-inline-end:5px}#thChq .tc-key span.c:before{background:#E8EAEE}',
       '#thChq .tc-bar[disabled]{cursor:default;opacity:1}#thChq .tc-bar>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
@@ -2665,7 +2669,7 @@ var TCHQ = (function () {
       '#thChq td .l{direction:ltr;unicode-bidi:isolate}#thChq td small{display:block;opacity:.65}',
       '#thChq .tc-sup{border:0;background:none;color:#8FB3E3;font:inherit;padding:0;text-align:start;cursor:pointer;text-decoration:underline;text-underline-offset:3px}',
       '#thChq .tc-more{margin-top:10px}',
-      '@media (max-width:600px){#thChq .tc-bar{grid-template-columns:96px 1fr auto;gap:8px;font-size:12px}#thChq .tc-bar.w .tc-n{min-width:96px;font-size:11px}#thChq table,#thChq tbody,#thChq tr,#thChq td{display:block}#thChq thead{display:none}',
+      '@media (max-width:600px){#thChq .tc-bar{grid-template-columns:96px 1fr auto;gap:8px;font-size:12px}#thChq .tc-bar.s{grid-template-columns:118px 1fr auto}#thChq .tc-bar.w .tc-n{min-width:96px;font-size:11px}#thChq table,#thChq tbody,#thChq tr,#thChq td{display:block}#thChq thead{display:none}',
       '#thChq tr{padding:10px 0;border-bottom:1px solid rgba(143,179,227,.25)}#thChq td{border:0 !important;padding:2px 0}#thChq td[data-l]:before{content:attr(data-l) ": ";opacity:.65}#thChq td small{display:inline;margin-inline-start:6px}}'
     ].join('\n');
     document.head.appendChild(s);
@@ -2694,7 +2698,8 @@ var TCHQ = (function () {
     });
   }
 
-  /** one SUN code can carry several names (C0GU0001): the list shows each cheque's own name, the chart groups by code */
+  /** NAMES v2 (22-12-2026): the server sends the mapping name of each SUN code. Only a code that is not in the mapping can still carry
+      several names (C0GU0001, C0BA0004 = general codes): the list shows each cheque's own name, the chart groups by code */
   function groups() {
     var g = {}, c = {};
     d.codes = []; d.g = d.sup.map(function (s) { if (!(s[0] in g)) { g[s[0]] = d.codes.length; d.codes.push({ code: s[0], names: {}, label: '' }); } return g[s[0]]; });
@@ -2702,7 +2707,7 @@ var TCHQ = (function () {
     d.sup.forEach(function (s, i) { var n = d.codes[d.g[i]].names, k = norm(s[1]); if (!n[k]) n[k] = [0, s[1]]; n[k][0] += c[i] || 0; });
     d.codes.forEach(function (x) {
       var ks = Object.keys(x.names).sort(function (a, b) { return x.names[b][0] - x.names[a][0]; });
-      x.label = ks.length > 3 ? x.code + ' (عدة أسماء)' : x.names[ks[0]][1];
+      x.label = ks.length > 3 ? x.code + ' (كود عام)' : x.names[ks[0]][1];
     });
   }
 
@@ -2806,7 +2811,7 @@ var TCHQ = (function () {
     var show = byHotel || allSup ? list : list.slice(0, TOP);
     show.forEach(function (x) {
       var name = byHotel ? hName(x.i) : d.codes[x.i].label;
-      var r = btn('tc-bar' + (byAmt ? ' w' : '') + (one >= 0 && hotel >= 0 && x.i !== hotel ? ' dim' : ''), undefined, byHotel ? (one >= 0 ? null : function () { pick(x.i); }) : function () { setSup(d.codes[x.i].code); });
+      var r = btn('tc-bar' + (byHotel ? '' : ' s') + (byAmt ? ' w' : '') + (one >= 0 && hotel >= 0 && x.i !== hotel ? ' dim' : ''), undefined, byHotel ? (one >= 0 ? null : function () { pick(x.i); }) : function () { setSup(d.codes[x.i].code); });
       if (byHotel && one >= 0) r.disabled = true;
       var cl = curList(x.cur), ns = el('span', '', name), bs = el('span', 'tc-bars'), v = el('span', 'tc-n');
       r.title = name + ': ' + num(x.n) + ' شيك · ' + cl.join(' · ');
@@ -2964,6 +2969,7 @@ var TCHQ = (function () {
       home.style.display = s === 'home' ? '' : 'none';
       srch.style.display = s === 'search' ? '' : 'none';
       cWrap.style.display = s === 'chqs' ? '' : 'none';
+      document.body.classList.toggle('tc-wide', s === 'chqs');   // cheque tracking uses the whole screen width
       if (login) TCHQ.reset();                           // signed out: no cheque data stays in the page
       letterBox.style.display = s === 'letter' ? '' : 'none'; lTop.style.display = s === 'letter' ? '' : 'none';
       if (tcpRow) tcpRow.style.display = (login || s === 'home') ? '' : 'none';
