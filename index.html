@@ -490,7 +490,7 @@ function initTeamLetters() {
   var view = el('div', 'display:none;margin:16px auto;max-width:820px;background:#fff;border:1px solid #c9d3e0;border-radius:10px;padding:10px'); view.id = 'lview';
   var bar = el('div', 'display:flex;gap:8px;justify-content:center;margin-bottom:8px');
   var bp = el('button', '', 'طباعة / حفظ PDF'); bp.type = 'button'; bp.className = 'go';
-  var bc = el('button', '', 'العودة إلى البحث'); bc.type = 'button'; bc.className = 'go';
+  var bc = el('button', '', 'العودة إلى البحث'); bc.type = 'button'; bc.className = 'go'; bc.id = 'lback';   // NAV BAR uses this id
   bar.appendChild(bp); bar.appendChild(bc);
   var host = el('div'); view.appendChild(bar); view.appendChild(host);
   var area = $('formArea') || card.parentNode;              // outside the narrow login column -> full width
@@ -3254,6 +3254,69 @@ var TCHQ = (function () {
   body #tmOv table.en{direction:ltr}
   body #tmOv table.en th,body #tmOv table.en td{text-align:left}
 </style>
+<!-- TEAM WIDE v1 (23-12-2026): every accounts-team screen after sign-in (home + dashboard, supplier search, access letter, cheques) fills the screen on computers and phones, with bigger text. Style only -->
+<style id="sxTeamWide">
+@media screen{
+  html body:not(.sx-app):not(.sx-dark):has(#teamCard:not([data-stage="login"]))>.wrap{max-width:none !important;padding:12px clamp(8px,2vw,40px) 84px !important}
+  html body:not(.sx-app):not(.sx-dark):has(#teamCard:not([data-stage="login"])) #formArea.narrow{width:auto !important;max-width:none !important;margin:0 !important}
+  html body:not(.sx-app):not(.sx-dark):has(#teamCard:not([data-stage="login"])) .sx-row{max-width:none !important;margin:0}
+  html body #teamCard[data-stage]:not([data-stage="login"]){padding:clamp(12px,1.6vw,30px) !important}
+
+  html body #teamCard .th-top b{font-size:clamp(17px,1.25vw,23px)}
+  html body #thHome .th-grid{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:clamp(10px,.9vw,16px)}
+  html body #thHome .th-card{padding:clamp(14px,1.1vw,22px);min-height:clamp(92px,7vw,132px)}
+  html body #thHome .th-card b{font-size:clamp(16px,1.15vw,21px)}
+  html body #thHome .th-card span{font-size:clamp(13px,.88vw,16px)}
+
+  html body .td-root .td-top{padding:clamp(16px,1.5vw,28px) clamp(14px,1.5vw,28px) 62px}
+  html body .td-root .td-top h2{font-size:clamp(21px,1.6vw,30px)}
+  html body .td-root .td-top small,html body .td-root .td-f{font-size:clamp(13px,.85vw,16px)}
+  html body .td-root .td-f select{font-size:clamp(15px,.95vw,18px);height:clamp(42px,2.6vw,50px)}
+  html body .td-root .td-q button{font-size:clamp(13px,.88vw,16px);height:clamp(38px,2.5vw,46px);padding:0 clamp(12px,1vw,20px);border-radius:25px}
+  html body .td-root .td-body{padding:0 clamp(6px,.9vw,18px)}
+  html body .td-root .td-kpi{padding:clamp(13px,1.1vw,22px)}
+  html body .td-root .td-kpi span,html body .td-root .td-kpi i{font-size:clamp(12.5px,.85vw,16px)}
+  html body .td-root .td-kpi b{font-size:clamp(22px,1.9vw,38px)}
+  html body .td-root .td-card{padding:clamp(14px,1.2vw,24px)}
+  html body .td-root .td-card h3{font-size:clamp(16.5px,1.15vw,22px)}
+  html body .td-root .td-hint,html body .td-root .td-note,html body .td-root .td-lg,html body .td-root .td-seg{font-size:clamp(12.5px,.82vw,15px)}
+  html body .td-root .td-hb,html body .td-root .td-dl div,html body .td-root table{font-size:clamp(13px,.9vw,17px)}
+  html body .td-root .td-v{font-size:inherit}
+}
+@media screen and (min-width:821px){
+  html body #thSearch label,html body #teamCard:not([data-stage="login"]) .hint{font-size:clamp(13px,.88vw,16px)}
+  html body #thSearch .th-row input,html body #lq{min-height:clamp(46px,2.8vw,56px);font-size:clamp(16px,1vw,19px)}
+  html body #thList{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:10px}
+  html body #thList button{padding:14px 16px;font-size:clamp(14px,.92vw,17px)}
+  html body .td-root .td-cols{height:clamp(200px,15vw,320px);gap:clamp(6px,.9vw,18px)}
+  html body .td-root .td-ml{gap:clamp(6px,.9vw,18px)}
+  html body .td-root .td-col .bar{max-width:clamp(36px,4vw,84px)}
+  html body .td-root .td-col,html body .td-root .td-ml span{font-size:clamp(11px,.82vw,15px)}
+  html body .td-root .td-body>.td-card .td-hb{grid-template-columns:clamp(100px,9vw,180px) 1fr 66px}
+  html body .td-root .td-tr,html body .td-root .td-stk{height:clamp(14px,1vw,20px)}
+  html body .td-root .td-dn svg{width:clamp(160px,13vw,260px);height:clamp(160px,13vw,260px)}
+  html body.tc-wide #thChq{font-size:clamp(14px,.92vw,17px)}
+  html body.tc-wide #thChq table,html body.tc-wide #thChq .tc-bar{font-size:clamp(13.5px,.9vw,16.5px)}
+}
+@media screen and (max-width:820px){
+  html body #thHome .th-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  html body .td-root .td-fl{display:grid;grid-template-columns:1fr 1fr}
+  html body .td-root .td-f{min-width:0}
+  html body .td-root .td-f select{width:100%;min-width:0}
+  html body .td-root .td-f:nth-child(3),html body .td-root .td-f:nth-child(4){grid-column:1/-1}
+  html body .td-root .td-q button{flex:1 1 auto}
+  html body .td-root .td-grid .td-hb{grid-template-columns:1fr 60px;gap:4px 10px;margin:12px 0}
+  html body .td-root .td-grid .td-hb>span:first-child{grid-column:1/-1}
+}
+</style>
+<!-- LETTER BACK v1 (23-12-2026): the access letter screen gets real buttons on top + the fixed back bar -->
+<style id="sxLetterBack">
+@media screen{
+  html body #lview .go{min-height:46px;padding:0 22px;font-size:15px;border:1px solid #284876 !important;background:#fff !important;color:#284876 !important}
+  html body #lview #lback{background:#284876 !important;color:#fff !important}
+  html body #lview .go:focus-visible{outline:3px solid #8FB3E3;outline-offset:2px}
+}
+</style>
 <!-- TEAM DASHBOARD v1 (2026-12-17): لوحة الشيكات تحت كروت صفحة الفريق -->
 <script>
 /* ---------- TEAM DASHBOARD v1 (2026-12-16): الشيكات بالشهور والموردين والفنادق ----------
@@ -3872,6 +3935,7 @@ var TMAN = (function () {
   function screen() {
     var ov = $('tmOv');
     if (ov && ov.style.display !== 'none' && shown(ov)) return 'manual';
+    if (shown($('lview'))) return 'letter-view';          // LETTER BACK v1: خطاب الدخول مفتوح
     if (shown($('result'))) {
       if (cls('sx-chq-on')) return 'res-chq';
       if (cls('sx-stm-on')) return 'res-stm';
@@ -3889,6 +3953,7 @@ var TMAN = (function () {
     var s = screen();
     try {
       if (s === 'manual') { if (typeof TMAN === 'undefined') throw new Error('TMAN missing'); TMAN.close(); }
+      else if (s === 'letter-view') click($('lback'), 'lback');
       else if (s === 'res-chq' || s === 'res-stm') click($('sxNavHome'), 'sxNavHome');
       else if (s === 'res-not') { if (prev === 'res-home' && $('sxNavHome')) $('sxNavHome').click(); else click($('backBtn'), 'backBtn'); }
       else if (s === 'res-home') click($('backBtn'), 'backBtn');
@@ -3912,6 +3977,7 @@ var TMAN = (function () {
       while (screen() !== 'login' && guard++ < 8) {
         var s = screen();
         if (s === 'manual') TMAN.close();
+        else if (s === 'letter-view') click($('lback'), 'lback');
         else if (s.indexOf('res-') === 0) click($('backBtn'), 'backBtn');
         else if (s === 'change') showLogin();
         else if (s === 'team-search' || s === 'team-letter' || s === 'team-home') {
