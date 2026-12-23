@@ -124,7 +124,7 @@
     </div>
     <div class="card" id="changeCard" style="display:none">
       <div class="t">تغيير كلمة المرور المؤقتة</div>
-      <div class="hint">ثمانية أحرف أو أرقام على الأقل، تتضمن حرفًا ورقمًا، وتختلف عن رقم التسجيل.</div>
+      <div class="hint" id="pwRule">8 خانات على الأقل، فيها حرف إنجليزي كبير (A-Z) وحرف صغير (a-z) ورقم وعلامة مثل @ أو # أو !، وتختلف عن رقم التسجيل وعن كلمة المرور السابقة.</div>
       <label for="npw">كلمة المرور الجديدة</label>
       <input id="npw" type="password" autocomplete="new-password" maxlength="64">
       <label for="npw2">تأكيد كلمة المرور الجديدة</label>
@@ -262,6 +262,7 @@
     if (!pending) { showLogin(); return; }
     var a = $('npw').value, b = $('npw2').value, em = $('em').value.trim();
     if (!a || a !== b) { showMsg('cmsg', 'كلمة المرور الجديدة وتأكيدها غير متطابقين.'); return; }
+    if (a.length < 8 || !/[A-Z]/.test(a) || !/[a-z]/.test(a) || !/[0-9٠-٩]/.test(a) || !/[!-\/:-@\[-`{-~]/.test(a)) { showMsg('cmsg', 'يجب ألا تقل كلمة المرور الجديدة عن 8 خانات، وأن تتضمن حرفًا إنجليزيًا كبيرًا وحرفًا صغيرًا ورقمًا وعلامة مثل @ أو #، وأن تختلف عن رقم التسجيل وعن كلمة المرور السابقة.'); return; }   // PWRULE v1: same rule as pwStrong_ on the server
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) { showMsg('cmsg', 'يُرجى إدخال بريد إلكتروني صحيح للتواصل.'); return; }
     $('chg').disabled = true;
     google.script.run
@@ -1209,7 +1210,10 @@ function initPortal() {
     'كلمة المرور 8 أحرف على الأقل ومن غير مسافات.': 'The password is at least 8 characters, with no spaces.',
     'اكتب كلمة المرور الجديدة وحدها من غير اسم المستخدم.': 'Type the new password alone, without the username.',
     'تم تغيير كلمة المرور. ادخل الآن باسم المستخدم وكلمة المرور الجديدة.': 'Password changed. Sign in now with your username and the new password.',
-    'اكتب اسم المستخدم وكلمة المرور الحالية بالأعلى، ثم الجديدة هنا. من 8 إلى 40 حرف، فيها حروف وأرقام، من غير مسافات. اسم المستخدم لا يتغير.': 'Type your username and current password above, then the new one here: 8 to 40 characters, letters and digits, no spaces. The username does not change.',
+    'اكتب اسم المستخدم وكلمة المرور الحالية بالأعلى، ثم الجديدة هنا. من 8 إلى 40 خانة، فيها حرف إنجليزي كبير وحرف صغير ورقم وعلامة مثل @ أو #، من غير مسافات. اسم المستخدم لا يتغير.': 'Type your username and current password above, then the new one here: 8 to 40 characters with a capital letter, a small letter, a digit and a symbol such as @ or #, no spaces. The username does not change.',
+    '8 خانات على الأقل، فيها حرف إنجليزي كبير (A-Z) وحرف صغير (a-z) ورقم وعلامة مثل @ أو # أو !، وتختلف عن رقم التسجيل وعن كلمة المرور السابقة.': 'At least 8 characters with a capital letter (A-Z), a small letter (a-z), a digit and a symbol such as @, # or !, and different from the registration number and the previous password.',
+    'يجب ألا تقل كلمة المرور الجديدة عن 8 خانات، وأن تتضمن حرفًا إنجليزيًا كبيرًا وحرفًا صغيرًا ورقمًا وعلامة مثل @ أو #، وأن تختلف عن رقم التسجيل وعن كلمة المرور السابقة.': 'The new password must be at least 8 characters with a capital letter, a small letter, a digit and a symbol such as @ or #, and differ from the registration number and the previous password.',
+    'كلمة المرور الجديدة لازم تكون 8 خانات على الأقل، فيها حرف إنجليزي كبير وحرف صغير ورقم وعلامة مثل @ أو #.': 'The new password must be at least 8 characters with a capital letter, a small letter, a digit and a symbol such as @ or #.',
     'رقم تسجيل المورد (9 أرقام)': 'Supplier registration no. (9 digits)',
     'عرض إشعارات المورد': 'Show supplier notices',
     'العودة إلى دخول الموردين': 'Back to supplier sign-in',
@@ -2546,7 +2550,7 @@ var TLOGIN = (function () {
     open.appendChild(lnk);
     var box = mk('div', { id: 'tcpBox', style: 'display:none;margin-top:10px;padding-top:10px;border-top:1px solid rgba(143,179,227,.35)' });
     box.appendChild(mk('div', { style: 'font-size:12px;opacity:.8;margin-bottom:6px' },
-      'اكتب اسم المستخدم وكلمة المرور الحالية بالأعلى، ثم الجديدة هنا. من 8 إلى 40 حرف، فيها حروف وأرقام، من غير مسافات. اسم المستخدم لا يتغير.'));
+      'اكتب اسم المستخدم وكلمة المرور الحالية بالأعلى، ثم الجديدة هنا. من 8 إلى 40 خانة، فيها حرف إنجليزي كبير وحرف صغير ورقم وعلامة مثل @ أو #، من غير مسافات. اسم المستخدم لا يتغير.'));
     box.appendChild(mk('label', { 'for': 'tcp1' }, 'كلمة المرور الجديدة'));
     var p1 = mk('input', { id: 'tcp1', type: 'password', autocomplete: 'new-password', maxlength: '40' });
     box.appendChild(p1);
@@ -2586,6 +2590,7 @@ var TLOGIN = (function () {
       if (bad) { say(bad); return; }
       if (/^[Mm]\d{3}\s*-/.test(a)) { say('اكتب كلمة المرور الجديدة وحدها من غير اسم المستخدم.'); return; }
       if (!a || a !== b) { say('كلمة المرور الجديدة وتأكيدها غير متطابقين.'); return; }
+      if (a.length < 8 || !/[A-Z]/.test(a) || !/[a-z]/.test(a) || !/[0-9٠-٩]/.test(a) || !/[!-\/:-@\[-`{-~]/.test(a)) { say('كلمة المرور الجديدة لازم تكون 8 خانات على الأقل، فيها حرف إنجليزي كبير وحرف صغير ورقم وعلامة مثل @ أو #.'); return; }   // PWRULE v1: same rule as pwStrong_ on the server
       if (/^TK1\./.test(cur)) { say('لتغيير كلمة المرور بعد تحديث الصفحة: اضغط "خروج"، وادخل مرة أخرى بكلمة المرور الحالية، ثم غيّرها.'); return; }   // SESSION v1
       go.disabled = true; say('');
       google.script.run
