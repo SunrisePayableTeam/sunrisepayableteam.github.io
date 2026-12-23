@@ -2586,6 +2586,7 @@ var TLOGIN = (function () {
       if (bad) { say(bad); return; }
       if (/^[Mm]\d{3}\s*-/.test(a)) { say('اكتب كلمة المرور الجديدة وحدها من غير اسم المستخدم.'); return; }
       if (!a || a !== b) { say('كلمة المرور الجديدة وتأكيدها غير متطابقين.'); return; }
+      if (/^TK1\./.test(cur)) { say('لتغيير كلمة المرور بعد تحديث الصفحة: اضغط "خروج"، وادخل مرة أخرى بكلمة المرور الحالية، ثم غيّرها.'); return; }   // SESSION v1
       go.disabled = true; say('');
       google.script.run
         .withSuccessHandler(function (r) {
@@ -2975,6 +2976,7 @@ var TCHQ = (function () {
       if (tcpRow) tcpRow.style.display = (login || s === 'home') ? '' : 'none';
       if (tcpBox && !(login || s === 'home')) tcpBox.style.display = 'none';
       card.setAttribute('data-stage', s);
+      if (login) document.dispatchEvent(new Event('team-signed-out'));   // SESSION v1
     }
     function pickKind(x) {
       if (x.off) return;
@@ -3011,7 +3013,7 @@ var TCHQ = (function () {
       bIn.disabled = true;
       call('teamSearch', [tpw.value, ''], function (o) {
         bIn.disabled = false;
-        if (o && tpw.value) stage('home');
+        if (o && tpw.value) { stage('home'); document.dispatchEvent(new Event('team-signed-in')); }
       }, inMsg);
     };
     $('tpass').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); bIn.click(); } });
@@ -3041,7 +3043,7 @@ var TCHQ = (function () {
     bFind.onclick = find;
     q.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); find(); } });
 
-    var NAV = { stm: 'sxNavStm', not: 'sxNavNot', chq: 'sxNavChq' };
+    var NAV = { stm: 'sxNavStm', not: 'sxNavNot', chq: 'sxNavChq', home: 'sxNavHome' }, lastCode = '';
     function open(code, btn, msgEl) {
       say(msgEl || sMsg, '');
       list.querySelectorAll('button').forEach(function (x) { x.disabled = true; });
@@ -3049,7 +3051,7 @@ var TCHQ = (function () {
       call('teamOpen', [tpw.value, code], function (o) {
         list.querySelectorAll('button').forEach(function (x) { x.disabled = false; });
         if (!o) return;
-        ttax.value = '';
+        ttax.value = ''; lastCode = code;
         render(o);                                       // same path as before: the supplier's own pages
         setTimeout(function () {
           var b = $(NAV[want]);
@@ -3063,6 +3065,27 @@ var TCHQ = (function () {
     supLink.addEventListener('click', function () { TLOGIN.clear(); kind = null; stage('login'); });
     if (teamLink) teamLink.addEventListener('click', function () { stage(tpw.value ? 'home' : 'login'); });
     stage('login');
+
+    // SESSION v1 (23-12-2026): used by TSESS to remember the open screen and to come back to it after a refresh
+    window.THOME = {
+      state: function () { return { stage: card.getAttribute('data-stage'), kind: kind, q: q.value.slice(0, 60), lq: lq.value.slice(0, 60), code: lastCode }; },
+      go: function (s) {
+        function by(k) { return KINDS.filter(function (x) { return x.k === k; })[0]; }
+        var base = s.view === 'sup' || s.view === 'manual' ? s.stage : s.view, x = by(s.kind);
+        teamLink.click();                                // the same way in as the link: team card, home screen
+        if (base === 'search' && x && NAV[x.k]) { pickKind(x); q.value = String(s.q || ''); if (s.view === 'search' && q.value) find(); }
+        else if (base === 'letter') { stage('letter'); lq.value = String(s.lq || ''); if (s.view === 'letter' && lq.value) $('lfind').click(); }
+        else if (base === 'chqs') pickKind(by('chq'));
+        if (s.view === 'manual') pickKind(by('manual'));
+        if (s.view === 'sup' && /^[A-Z0-9&]{3,20}$/.test(String(s.code)) && NAV[s.tab]) { var keep = kind; kind = s.tab; open(s.code, null, inMsg); kind = keep; }
+      },
+      expire: function (msg) {
+        if (typeof TMAN !== 'undefined' && $('tmOv')) TMAN.close();
+        if ($('lview').style.display === 'block') $('lback').click();
+        if ($('result').style.display === 'block') $('backBtn').click();
+        TLOGIN.clear(); kind = null; stage('login'); say(inMsg, msg || 'انتهت مدة الدخول. يُرجى تسجيل الدخول مرة أخرى.');
+      }
+    };
   } catch (e) {
     console.error(TAG + ' ' + new Date().toISOString() + ' setup failed: ' + e.name + ': ' + e.message);
   }
@@ -4257,5 +4280,106 @@ var TMAN = (function () {
 })();
 </script>
 
+<!-- SESSION v1 (23-12-2026): a refresh keeps the accounts-team member signed in, on the same screen -->
+<script>
+/* The password is never stored. After sign-in the server gives a random ticket (TeamTicket.gs); it is kept in
+   sessionStorage (this tab only, gone when the tab is closed) with the open screen, the search text and the open supplier's code - nothing else.
+   Ends: sign-out, 15 minutes with no activity (same as SEC M5), 8 hours, password change, or a disabled member.
+   The access letter is not reopened (it shows a password): the refresh lands on its search screen. */
+var TSESS = (function () {
+  'use strict';
+  var TAG = '[SESSION v1]', KEY = 'sxTeamSess1', IDLE_MS = 15 * 60 * 1000, RENEW_MS = 10 * 60 * 1000;
+  var RE = /^TK1\.[0-9a-f]{48}$/, tpw = document.getElementById('tpw'), ticket = '', last = Date.now(), renewed = Date.now(), seq = 0;
+  function err(m) { console.error(TAG + ' ' + new Date().toISOString() + ' ' + m); }
+  function $(id) { return document.getElementById(id); }
+  function shown(e) { return !!e && getComputedStyle(e).display !== 'none' && e.offsetParent !== null; }
+
+  /* XMLHttpRequest on purpose: these calls run in the background, so the loading screen (which watches fetch) stays away */
+  function call(fn, args, done) {
+    var x = new XMLHttpRequest();
+    x.open('POST', API_URL); x.timeout = 60000;
+    x.onload = function () {
+      var o = null;
+      try { if (x.status !== 200) throw new Error('HTTP ' + x.status); o = JSON.parse(x.responseText); if (o && o.__error) throw new Error(o.__error); }
+      catch (e) { err(fn + ': ' + e.message); o = null; }
+      done(o);
+    };
+    x.onerror = x.ontimeout = function () { err(fn + ': no connection'); done(null); };
+    x.send(JSON.stringify({ fn: fn, args: args }));
+  }
+  function write(o) { try { sessionStorage.setItem(KEY, JSON.stringify(o)); } catch (e) { err('not saved: ' + e.message); } }
+  function wipe() { try { sessionStorage.removeItem(KEY); } catch (e) { err('not removed: ' + e.message); } }
+  function read() {
+    try {
+      var o = JSON.parse(sessionStorage.getItem(KEY) || 'null');
+      return o && RE.test(String(o.t)) && typeof o.last === 'number' ? o : null;
+    } catch (e) { err('not readable: ' + e.message); return null; }
+  }
+  function revoke(t) {                                   // sendBeacon also works while the page is closing
+    var b = JSON.stringify({ fn: 'teamTicketEnd', args: [t] });
+    if (!(navigator.sendBeacon && navigator.sendBeacon(API_URL, b))) call('teamTicketEnd', [t], function () {});
+  }
+
+  /** the open screen, names only */
+  function view() {
+    var ov = $('tmOv'), c = document.body.classList, s = THOME.state();
+    if (ov && getComputedStyle(ov).display !== 'none') { s.view = 'manual'; return s; }
+    if (shown($('result'))) { s.view = 'sup'; s.tab = c.contains('sx-chq-on') ? 'chq' : c.contains('sx-stm-on') ? 'stm' : c.contains('sx-home-on') ? 'home' : 'not'; }
+    else s.view = s.stage;
+    return s;
+  }
+  function save() { if (!ticket) return; if (!tpw.value) { end(); return; } var o = view(); o.t = ticket; o.last = last; write(o); }
+
+  function start() {                                     // right after a good password
+    var pw = tpw.value, my = ++seq;
+    if (!pw || RE.test(pw)) return;
+    call('teamTicket', [pw], function (o) {
+      if (!o || !o.ok || !RE.test(String(o.ticket))) { err('no ticket - a refresh will sign out as before' + (o && o.msg ? ': ' + o.msg : '')); return; }
+      if (my !== seq || tpw.value !== pw) { revoke(o.ticket); return; }        // signed out meanwhile
+      ticket = o.ticket; renewed = Date.now(); save();
+    });
+  }
+  function end() { seq++; wipe(); if (ticket) { var t = ticket; ticket = ''; revoke(t); } }
+  function expired(msg) { seq++; ticket = ''; wipe(); THOME.expire(msg); }
+
+  function restore() {
+    var o = read();
+    if (!o) return;
+    if (Date.now() - o.last > IDLE_MS || o.last > Date.now() + 60000) { wipe(); revoke(o.t); return; }
+    ticket = o.t; tpw.value = o.t; renewed = 0;          // 0 = renew at the next tick
+    THOME.go(o);
+  }
+
+  try {
+    if (!tpw || typeof THOME === 'undefined') throw new Error('team home missing');
+    ['click', 'keydown', 'pointerdown', 'touchstart', 'scroll'].forEach(function (ev) {
+      document.addEventListener(ev, function () { last = Date.now(); }, { capture: true, passive: true });
+    });
+    document.addEventListener('team-signed-in', start);
+    document.addEventListener('team-signed-out', end);
+    document.addEventListener('click', function (e) { if (e.target && e.target.closest && e.target.closest('#sxNavOut')) end(); }, true);
+    window.addEventListener('pagehide', save);
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') save(); });
+    setInterval(function () {                            // still working in the page: keep the ticket alive on the server
+      if (!ticket || Date.now() - renewed < RENEW_MS || Date.now() - last > IDLE_MS) return;
+      renewed = Date.now();
+      call('teamTicket', [ticket], function (o) {
+        if (!o || !o.teamExpired) return;
+        if (RE.test(tpw.value)) expired(o.msg); else { ticket = ''; wipe(); start(); }   // the password is still in the page: a new ticket
+      });
+    }, 30000);
+    // any server reply that says the ticket is over -> back to the sign-in boxes
+    var gs = window.google && window.google.script, d = gs && Object.getOwnPropertyDescriptor(gs, 'run');
+    if (!d || !d.get || !d.configurable) throw new Error('google.script.run is not a changeable getter');
+    Object.defineProperty(gs, 'run', { configurable: true, get: function () {
+      var r = d.get.call(gs), ws = r.withSuccessHandler;
+      r.withSuccessHandler = function (f) { return ws.call(r, function (o) { var res = f(o); if (o && o.teamExpired && RE.test(tpw.value)) expired(o.msg); return res; }); };
+      return r;
+    } });
+    restore();
+  } catch (e) { err('setup failed: ' + e.message + ' - a refresh signs out as before'); wipe(); }
+  return { save: save };
+})();
+</script>
 </body>
 </html>
