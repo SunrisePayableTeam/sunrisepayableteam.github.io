@@ -3407,6 +3407,12 @@ var TCHQ = (function () {
   html body.tc-wide #thChq #tcChart .tc-bar.s{grid-template-columns:minmax(120px,38%) 1fr auto}
   html body.tc-wide #thChq #tcChart .tc-bar{grid-template-columns:104px 1fr auto}
 }
+@media screen{ /* CARDS BLUE v1 (23-12-2026): service cards in the same baby blue as the dashboard cards */
+  html body #thHome .th-card,html body.sx-dark #thHome .th-card{background:#89cff0 !important;border-color:#89cff0 !important;color:#111 !important}
+  html body #thHome .th-card b,html body #thHome .th-card span{color:#111 !important}
+  html body #thHome .th-card span{opacity:.8}
+  html body #thHome .th-card:hover,html body #thHome .th-card:focus-visible{background:#bfe4f7 !important;border-color:#fff !important}
+}
 </style>
 <!-- LETTER BACK v1 (23-12-2026): the access letter screen gets real buttons on top + the fixed back bar -->
 <style id="sxLetterBack">
