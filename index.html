@@ -3414,6 +3414,71 @@ var TCHQ = (function () {
   html body #thHome .th-card:hover,html body #thHome .th-card:focus-visible{background:#bfe4f7 !important;border-color:#fff !important}
 }
 </style>
+<!-- COMPACT SUPPLIER v1 (23-12-2026): supplier screens (home, statement, cheques, WHT notices) in the same size as the team screens, with baby blue cards. Style only; printed papers untouched -->
+<style id="sxCompactSup">
+@media screen{
+  html body.sx-app #sxHome .sx-tile,html body.sx-app .sx-kpi,html body.sx-app #sxChq .cq-kc{background:#89cff0 !important;border-color:#89cff0 !important;color:#111 !important}
+  html body.sx-app #sxHome .sx-tile h4,html body.sx-app .sx-kpi b,html body.sx-app #sxChq .cq-kc b{color:#111 !important}
+  html body.sx-app #sxHome .sx-tile p,html body.sx-app .sx-kpi span,html body.sx-app #sxChq .cq-kc span,html body.sx-app #sxChq .cq-kc small{color:#111 !important;opacity:.8}
+  html body.sx-app #sxHome .sx-tile .sx-ic{background:rgba(255,255,255,.55) !important;border-color:transparent !important;color:#111 !important}
+  html body.sx-app #sxHome button.sx-tile:hover,html body.sx-app #sxHome button.sx-tile:focus-visible{background:#bfe4f7 !important;border-color:#fff !important}
+}
+@media screen and (min-width:821px){
+  html body.sx-app .wrap{grid-template-columns:190px minmax(0,1fr) !important;gap:18px;padding:8px 20px 64px !important}
+  html body.sx-app .sx-side{gap:3px;top:8px;padding-inline-end:10px}
+  html body.sx-app .sx-logoL{width:130px !important;margin:2px auto 12px !important}
+  html body.sx-app .sx-nav{height:34px;font-size:13.5px;border-radius:8px}
+  html body.sx-app .sx-who{padding:8px 10px;font-size:12.5px;line-height:1.5}
+  html body.sx-app .sx-hello,html body.sx-app #sxChq .cq-h{font-size:19px;line-height:1.5;margin:0}
+  html body.sx-app .sx-hsub,html body.sx-app #sxChq .cq-sub{font-size:12.5px;margin:0 0 10px}
+
+  html body.sx-app #sxHome .sx-tiles{gap:10px}
+  html body.sx-app #sxHome .sx-tile{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding:12px 14px;border-radius:10px}
+  html body.sx-app #sxHome .sx-tile .sx-ic{grid-row:1/span 2;align-self:center}
+  html body.sx-app #sxHome .sx-tile h4{font-size:14.5px;grid-column:2;grid-row:1}
+  html body.sx-app #sxHome .sx-tile p{font-size:12px;line-height:1.55;grid-column:2;grid-row:2}
+  html body.sx-app #sxHome .sx-tile .sx-open{grid-column:3;grid-row:1/span 2;font-size:12.5px;padding:5px 14px;height:auto;min-height:0;margin:0}
+
+  html body.sx-app .sx-kpis,html body.sx-app #sxChq .cq-k{gap:10px;margin-bottom:10px}
+  html body.sx-app .sx-kpi,html body.sx-app #sxChq .cq-kc{padding:8px 14px;border-radius:10px}
+  html body.sx-app .sx-kpi b,html body.sx-app #sxChq .cq-kc b{font-size:20px;line-height:1.35;margin:0}
+  html body.sx-app .sx-kpi span,html body.sx-app #sxChq .cq-kc span,html body.sx-app #sxChq .cq-kc small{font-size:12.5px;line-height:1.5}
+
+  html body.sx-app #result>.card{padding:12px 14px;border-radius:10px !important}
+  html body.sx-app #printAll,html body.sx-app #backBtn{height:34px;min-height:0;padding:0 16px;font-size:13px}
+  html body.sx-app #sumList{gap:10px;margin-top:8px;grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}
+  html body.sx-app #sumList .sumrow{padding:10px 12px;gap:5px;border-radius:10px;font-size:13px}
+  html body.sx-app #sumList .sumrow .t{font-size:13.5px}html body.sx-app #sumList .sumrow .s{font-size:12px}
+  html body.sx-app #sumList .sumrow .amt{padding-top:5px;font-size:13px}
+  html body.sx-app #sumList .sumrow button{padding:5px 12px;font-size:12.5px;border-radius:8px}
+
+  html body.sx-app #sxStm .sx-stm-box{padding:12px 14px;border-radius:10px;margin-bottom:10px}
+  html body.sx-app #sxStm .sx-stm-box h3{font-size:16px;margin:0}
+  html body.sx-app #sxStm .sx-stm-box p{font-size:12.5px;margin:0 0 6px;line-height:1.6}
+  html body.sx-app #sxStm .sx-stm-row .go{height:34px;min-height:0;padding:0 16px;font-size:13px;margin-top:0}
+  html body.sx-app #sxStm .sx-stm-kpis{margin:10px 0 0}
+  html body.sx-app #sxStm .sx-hc-grid{margin-top:10px;gap:8px;grid-template-columns:repeat(auto-fill,minmax(215px,1fr))}
+  html body.sx-app #sxStm .sx-hc{padding:8px 12px;border-radius:10px}
+  html body.sx-app #sxStm .sx-hc h4{font-size:13px;margin:0 0 5px}
+  html body.sx-app #sxStm .sx-hc .m{gap:5px}
+  html body.sx-app #sxStm .sx-hc .m button{padding:3px 8px;font-size:11.5px;border-radius:7px}
+
+  html body.sx-app #sxChq .cq-rules{padding:9px 14px;margin:0 0 10px;border-radius:10px}
+  html body.sx-app #sxChq .cq-rules b{font-size:13.5px;margin:0 0 2px}
+  html body.sx-app #sxChq .cq-rules ul{font-size:12.5px;line-height:1.7}
+  html body.sx-app #sxChq .cq-all{margin:0 0 8px}
+  html body.sx-app #sxChq .cq-all .go,html body.sx-app #sxChq .cq-rbtn{height:32px;min-height:0;padding:0 14px;font-size:12.5px;margin:0}
+  html body.sx-app #sxChq .cq-f{gap:6px;margin-bottom:8px}
+  html body.sx-app #sxChq .cq-f button{height:29px;padding:0 12px;font-size:12.5px}
+  html body.sx-app #sxChq .cq-row{padding:8px 14px;margin-bottom:7px;border-radius:10px}
+  html body.sx-app #sxChq .cq-t1{font-size:13.5px}html body.sx-app #sxChq .cq-t2{font-size:12px;margin-top:1px;line-height:1.5}
+  html body.sx-app #sxChq .cq-c{width:26px;height:26px;margin-bottom:2px}html body.sx-app #sxChq .cq-c svg{width:13px;height:13px}
+  html body.sx-app #sxChq .cq-c.cur{box-shadow:0 0 0 3px rgba(255,255,255,.12)}
+  html body.sx-app #sxChq .cq-st{font-size:11.5px;line-height:1.4}html body.sx-app #sxChq .cq-st em{margin:0}
+  html body.sx-app #sxChq .cq-st:not(:last-child)::after{top:13px}
+  html body.sx-app #sxChq .cq-amt{font-size:14px}html body.sx-app #sxChq .cq-pill{margin-top:3px;font-size:11.5px;padding:1px 9px}
+}
+</style>
 <!-- LETTER BACK v1 (23-12-2026): the access letter screen gets real buttons on top + the fixed back bar -->
 <style id="sxLetterBack">
 @media screen{
