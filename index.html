@@ -3309,6 +3309,105 @@ var TCHQ = (function () {
   html body .td-root .td-grid .td-hb>span:first-child{grid-column:1/-1}
 }
 </style>
+<!-- COMPACT v1 (23-12-2026): same density as the company E-Signature site (14px text, small cards, no wasted height). Computers only (821px and up), style only -->
+<style id="sxCompact">
+@media screen and (min-width:821px){
+  html body:not(.sx-app):not(.sx-dark):has(#teamCard:not([data-stage="login"]))>.wrap{padding:10px 20px 64px !important}
+  html body:not(.sx-app):not(.sx-dark):has(#teamCard:not([data-stage="login"])) .sx-col>h1{font-size:20px !important;line-height:30px;margin:-38px 0 10px !important}
+  html body:not(.sx-app):not(.sx-dark):has(#teamCard:not([data-stage="login"])) .sx-col>.sub{display:none !important}
+  html body #teamCard[data-stage]:not([data-stage="login"]){padding:12px 16px !important;position:relative}
+  html body #teamCard[data-stage]:not([data-stage="login"])>.t{display:none}
+  html body #teamCard[data-stage="home"] :has(>#tcpOpen){position:absolute;top:12px;inset-inline-end:76px;margin:0 !important;line-height:26px}
+  html body #teamCard .th-top{margin-bottom:8px;min-height:26px}
+  html body #teamCard[data-stage="home"] #tcpBox{max-width:440px;margin:34px 0 14px !important}
+  html body #teamCard[data-stage="letter"] #lq,html body #teamCard[data-stage="letter"] #lq~.go{vertical-align:top;margin:0 !important}
+  html body #teamCard[data-stage="letter"] #lq~.go{width:120px;height:38px;min-height:0;margin-inline-start:8px !important;padding:0;font-size:14px}
+  html body #teamCard .th-top b{font-size:16px}
+
+  html body #thHome .th-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-top:0}
+  html body #thHome .th-card{padding:9px 14px;min-height:0;gap:1px;border-radius:10px}
+  html body #thHome .th-card b{font-size:14px}
+  html body #thHome .th-card span{font-size:12px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  html body #thHome #tdWrap{margin-top:10px !important}
+
+  html body .td-root .td-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 20px;padding:10px 16px;border-radius:12px}
+  html body .td-root .td-top>small{display:none}
+  html body .td-root .td-top h2{font-size:17px;margin:0}
+  html body .td-root .td-fl{margin:0;gap:10px;align-items:center}
+  html body .td-root .td-f{flex-direction:row;align-items:center;gap:6px;font-size:12.5px}
+  html body .td-root .td-f select{font-size:13px;height:34px;min-width:118px;border-radius:8px}
+  html body .td-root .td-q button{font-size:12.5px;height:32px;padding:0 12px}
+  html body .td-root .td-body{margin-top:10px;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:stretch}
+  html body .td-root .td-body>*{margin:0;grid-column:1/-1}
+  html body .td-root .td-kpis{gap:10px}
+  html body .td-root .td-kpi{padding:9px 14px;border-radius:10px;box-shadow:none}
+  html body .td-root .td-kpi span,html body .td-root .td-kpi i{font-size:12.5px}
+  html body .td-root .td-kpi b{font-size:22px;line-height:1.25;margin:1px 0}
+  html body .td-root .td-card{padding:11px 14px;border-radius:10px}
+  html body .td-root .td-card h3{font-size:14.5px;margin:0}
+  html body .td-root .td-hint{font-size:12px;margin-bottom:6px}
+  html body .td-root .td-note,html body .td-root .td-lg,html body .td-root .td-seg{font-size:12px}
+  html body .td-root .td-seg span{padding:3px 9px}
+  html body .td-root .td-grid{display:contents}
+  html body .td-root .td-grid .td-card{margin:0}
+  html body .td-root .td-hb,html body .td-root .td-dl div,html body .td-root table{font-size:12.5px}
+  html body .td-root .td-hb,html body .td-root .td-body>.td-card .td-hb{margin:4px 0;gap:8px;grid-template-columns:minmax(84px,34%) 1fr 58px}
+  html body .td-root .td-body>.td-card .td-hb{grid-template-columns:96px 1fr 44px}
+  html body .td-root .td-hb>span:first-child{line-height:1.3}
+  html body .td-root .td-tr,html body .td-root .td-stk{height:11px}
+  html body .td-root .td-cols{height:130px;gap:6px}
+  html body .td-root .td-ml{gap:6px;margin-top:4px}
+  html body .td-root .td-col .bar{max-width:34px}
+  html body .td-root .td-col,html body .td-root .td-ml span{font-size:10.5px}
+  html body .td-root .td-dn{flex-wrap:nowrap}
+  html body .td-root .td-dn svg{width:124px;height:124px;flex:none}
+  html body .td-root .td-dl{min-width:0}
+  html body .td-root .td-dl div{padding:5px 0}
+  html body .td-root th{padding:7px 10px}html body .td-root td{padding:6px 10px}
+
+  html body.tc-wide #formArea{width:auto !important;margin:0 !important}
+  html body.tc-wide #thChq{font-size:13.5px}
+  html body.tc-wide #thChq .tc-cards{grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:10px;margin-top:6px}
+  html body #thChq .tc-card{padding:9px 12px;gap:1px;border-radius:10px}
+  html body #thChq .tc-card b{font-size:13.5px}html body #thChq .tc-card i{font-size:19px;line-height:1.3}
+  html body #thChq .tc-hint{margin-bottom:6px}
+  html body #thChq label{margin:0 0 4px}
+  html body #thChq .tc-f{margin:0 0 8px;max-width:620px}
+  html body #thChq .tc-f input{min-height:0;height:36px;padding:0 12px;font-size:14px}
+  html body #thChq .tc-f .go{height:36px;padding:0 16px;font-size:13.5px}
+  html body #thChq .tc-sum{font-size:13px;margin:0 0 8px;line-height:1.5}
+  html body #thChq .tc-sts{gap:10px;margin-bottom:10px}
+  html body #thChq .tc-sts .tc-card{display:grid;grid-template-columns:1fr auto;align-items:center;padding:8px 12px}
+  html body #thChq .tc-sts .tc-card i{font-size:18px;grid-column:2;grid-row:1/span 2}
+  html body #thChq .tc-sts .tc-card small{grid-column:1}
+  html body #thChq .tc-box{padding:11px 14px;margin-bottom:10px;border-radius:10px}
+  html body #thChq .tc-md{margin-bottom:6px}html body #thChq .tc-md button{font-size:12px;padding:3px 12px}
+  html body.tc-wide #thChq table,html body.tc-wide #thChq .tc-bar{font-size:12.5px}
+  html body #thChq .tc-bar{padding:3px 0}html body #thChq .tc-bar u{height:11px}
+  html body #thChq th,html body #thChq td{padding:5px 6px}
+  html body #thChq td small{display:inline;margin-inline-start:6px;font-size:11.5px}
+
+  html body #thSearch label,html body #teamCard:not([data-stage="login"]) .hint{font-size:12.5px}
+  html body #thSearch .th-row,html body #teamCard:not([data-stage="login"]) #lq{max-width:760px}
+  html body #thSearch .th-row input,html body #lq{min-height:0;height:38px;font-size:14px;padding:0 12px}
+  html body #thSearch .th-row .go{height:38px;font-size:14px}
+  html body #thList{grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:8px}
+  html body #thList button{padding:8px 12px;font-size:13.5px}
+}
+@media screen and (min-width:1200px){
+  html body .td-root .td-body{grid-template-columns:minmax(0,1.05fr) minmax(0,1.15fr) minmax(0,1fr);grid-template-rows:auto auto 1fr}
+  html body .td-root .td-kpis+.td-card{grid-column:1;grid-row:2}
+  html body .td-root .td-grid .td-card:nth-child(2){grid-column:1;grid-row:3}
+  html body .td-root .td-grid .td-card:nth-child(1){grid-column:2;grid-row:2/span 2}
+  html body .td-root .td-grid .td-card:nth-child(1) .td-hb{margin:9px 0}
+  html body .td-root .td-grid+.td-card{grid-column:3;grid-row:2/span 2}
+  html body.tc-wide #thChq div:has(>#tcChart){display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:0 10px;align-items:start}
+  html body.tc-wide #thChq div:has(>#tcChart)>*{grid-column:1/-1}
+  html body.tc-wide #thChq div:has(>#tcChart):has(>#tcList)>#tcChart{grid-column:1}html body.tc-wide #thChq div:has(>#tcChart):has(>#tcList)>#tcList{grid-column:2}
+  html body.tc-wide #thChq #tcChart .tc-bar.s{grid-template-columns:minmax(120px,38%) 1fr auto}
+  html body.tc-wide #thChq #tcChart .tc-bar{grid-template-columns:104px 1fr auto}
+}
+</style>
 <!-- LETTER BACK v1 (23-12-2026): the access letter screen gets real buttons on top + the fixed back bar -->
 <style id="sxLetterBack">
 @media screen{
