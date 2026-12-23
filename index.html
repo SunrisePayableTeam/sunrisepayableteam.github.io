@@ -1322,9 +1322,113 @@ function initPortal() {
     'جارٍ تحميل بيانات الحساب...': 'Loading your account...',
     'لا يوجد كود مورد مسجل على رقم تسجيلكم الضريبي. يُرجى التواصل مع حسابات الفندق.': 'No supplier code is registered to your tax registration number. Please contact the hotel accounts team.'
   };
+  // LANG v2 (23-12-2026): accounts-team screens (services, dashboard, cheques)
+  Object.assign(EN, {
+    "تحت التوقيع": "Being signed",
+    "جاهز للتسليم": "Ready for collection",
+    "تم التسليم": "Collected",
+    "اتسلّم": "Collected",
+    "تم الصرف": "Cleared by the bank",
+    "اختر الخدمة": "Choose a service",
+    "خروج": "Sign out",
+    "حركة حساب المورد الشهرية مع كل فندق": "Monthly supplier account with each hotel",
+    "إشعارات الخصم تحت حساب الضريبة": "Withholding tax deduction notices",
+    "شيكات كل فندق أو مورد ومستند الاستلام": "Cheques by hotel or supplier, and receipts",
+    "عرض أو إصدار خطاب الدخول للمورد": "Show or issue a supplier login letter",
+    "دليل الإجراءات": "Procedures manual",
+    "إجراءات المدفوعات والأكواد والمراجع": "Payment procedures, codes and references",
+    "كود المورد في SUN، أو جزء من الاسم، أو رقم التسجيل الضريبي": "SUN supplier code, part of the name, or tax registration number",
+    "اكتب حرفين على الأقل من الاسم أو الكود، أو 3 أرقام من رقم التسجيل.": "Type at least 2 letters of the name or code, or 3 digits of the registration number.",
+    "لا يوجد مورد بهذا البحث.": "No supplier matches this search.",
+    "انتهت مدة الدخول. يُرجى تسجيل الدخول مرة أخرى.": "Your session has expired. Please sign in again.",
+    "لتغيير كلمة المرور بعد تحديث الصفحة: اضغط \"خروج\"، وادخل مرة أخرى بكلمة المرور الحالية، ثم غيّرها.": "To change the password after a page refresh: press \"Sign out\", sign in again with the current password, then change it.",
+    "تعذر تغيير كلمة المرور. يُرجى المحاولة مرة أخرى.": "The password could not be changed. Please try again.",
+    "فريق الحسابات — قسم المدفوعات": "Accounts team — Payments",
+    "الشيكات والموردين": "Cheques and suppliers",
+    "من شهر": "From",
+    "إلى شهر": "To",
+    "كل الفنادق": "All hotels",
+    "جميع الفنادق": "All hotels",
+    "اختيار سريع": "Quick pick",
+    "الشهر الحالي": "This month",
+    "آخر 3 شهور": "Last 3 months",
+    "من أول السنة": "Year to date",
+    "جاري تحميل البيانات...": "Loading data...",
+    "تعذّر تحميل البيانات. يُرجى المحاولة مرة أخرى.": "The data could not be loaded. Please try again.",
+    "تعذّر الاتصال بالخادم. يُرجى المحاولة مرة أخرى.": "Could not reach the server. Please try again.",
+    "مبلغ الشيكات بالجنيه": "Cheque amount in EGP",
+    "عدد الشيكات": "Number of cheques",
+    "موردين ليهم شيكات": "Suppliers with cheques",
+    "في الفترة": "In this period",
+    "مبلغ الجاهز للتسليم": "Amount ready for collection",
+    "مبلغ الشيكات شهر بشهر": "Cheque amount by month",
+    "حسب شهر المستحقات · الملوّن = الفترة المختارة · دوس على شهر عشان تختاره لوحده": "By month of dues · coloured = chosen period · click a month to choose it alone",
+    "أكبر 10 موردين": "Top 10 suppliers",
+    "بالمبلغ": "By amount",
+    "بعدد الشيكات": "By number",
+    "مفيش شيكات في الفترة دي": "No cheques in this period",
+    "الشيكات حسب الحالة": "Cheques by status",
+    "عدد الشيكات في الفترة": "Number of cheques in this period",
+    "الشيكات في كل فندق": "Cheques in each hotel",
+    "العدد مقسّم على الحالة": "Number, split by status",
+    "الموردين بالتفصيل": "Suppliers in detail",
+    "المورد": "Supplier",
+    "الكود": "Code",
+    "المبلغ بالجنيه": "Amount in EGP",
+    "مبلغ الجاهز": "Ready amount",
+    "شيك": "cheques",
+    "جارٍ تحميل الشيكات...": "Loading cheques...",
+    "تعذّر تحميل الشيكات. يُرجى المحاولة مرة أخرى.": "The cheques could not be loaded. Please try again.",
+    "اختر فندقًا أو جميع الفنادق": "Choose a hotel or all hotels",
+    "لا توجد شيكات": "No cheques",
+    "تغيير الفندق": "Change hotel",
+    "المورد: الكود أو جزء من الاسم (فارغ = الكل)": "Supplier: code or part of the name (empty = all)",
+    "الكل": "All",
+    "لا توجد شيكات لهذا المورد في الاختيار الحالي.": "No cheques for this supplier in the current selection.",
+    "لا توجد شيكات لهذا الفندق.": "No cheques for this hotel.",
+    "المبالغ": "Amounts",
+    "المبلغ": "Amount",
+    "الاثنان معًا": "Both",
+    "قائمة الشيكات": "Cheque list",
+    "اضغط على اسم المورد لفتح صفحة شيكاته ومستند الاستلام": "Click a supplier name to open its cheques and receipt",
+    "رقم الشيك": "Cheque no.",
+    "مستحقات شهر": "Dues of",
+    "الحالة": "Status",
+    "الفنادق المتعامل معها": "Hotels dealt with",
+    "عدد الكشوف المتاحة": "Statements available",
+    "آخر شهر": "Latest month",
+    "إجمالي الرصيد المستحق": "Total balance due",
+    "اختر الشهر من كارت الفندق لعرض الكشف.": "Choose the month on the hotel card to show the statement.",
+    "لا توجد حركات": "No entries",
+    "ينا": "Jan", "فبر": "Feb", "مار": "Mar", "أبر": "Apr", "ماي": "May", "يون": "Jun", "يول": "Jul", "أغس": "Aug", "سبت": "Sep", "أكت": "Oct", "نوف": "Nov", "ديس": "Dec"
+  });
   var MONTHS_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
   var MONTHS_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   var EN_RX = [
+    // LANG v2: accounts-team screens
+    [/^((?:يناير|فبراير|مارس|أبريل|مايو|يونيو|يوليو|أغسطس|سبتمبر|أكتوبر|نوفمبر|ديسمبر) \d{4}) – ((?:يناير|فبراير|مارس|أبريل|مايو|يونيو|يوليو|أغسطس|سبتمبر|أكتوبر|نوفمبر|ديسمبر) \d{4})$/, function (m) { return toEn(m[1]) + ' – ' + toEn(m[2]); }],
+    [/^((?:يناير|فبراير|مارس|أبريل|مايو|يونيو|يوليو|أغسطس|سبتمبر|أكتوبر|نوفمبر|ديسمبر) \d{4}(?: – (?:يناير|فبراير|مارس|أبريل|مايو|يونيو|يوليو|أغسطس|سبتمبر|أكتوبر|نوفمبر|ديسمبر) \d{4})?) · (.+)$/, function (m) { return toEn(m[1]) + ' · ' + toEn(m[2]); }],
+    [/^(تحت التوقيع|جاهز للتسليم|تم التسليم|اتسلّم|تم الصرف) \(([\d,]+)\)$/, function (m) { return toEn(m[1]) + ' (' + m[2] + ')'; }],
+    [/^(تحت التوقيع|جاهز للتسليم|تم التسليم|اتسلّم|تم الصرف) (\d{2}\/\d{2})$/, function (m) { return toEn(m[1]) + ' ' + m[2]; }],
+    [/^([\d,]+) جاهز للتسليم$/, function (m) { return m[1] + ' ready for collection'; }],
+    [/^منها ([\d,]+) جاهز للتسليم$/, function (m) { return m[1] + ' ready for collection'; }],
+    [/^بالإضافة إلى (.+)$/, function (m) { return 'Plus ' + m[1]; }],
+    [/^بالجنيه · ([\d,]+) شيك$/, function (m) { return 'In EGP · ' + m[1] + ' cheques'; }],
+    [/^([\d,]+) شيك$/, function (m) { return m[1] + (m[1] === '1' ? ' cheque' : ' cheques'); }],
+    [/^أكبر (\d+) مورد بمبلغ الشيكات في الفترة$/, function (m) { return 'Top ' + m[1] + ' suppliers by cheque amount in this period'; }],
+    [/^([\d,]+) \(منها (\d+) عملة أجنبية\)$/, function (m) { return m[1] + ' (' + m[2] + ' in foreign currency)'; }],
+    [/^آخر تحديث: (\S+ \S+)(?: · ([\d,]+) سطر .+)?$/, function (m) { return 'Last update: ' + m[1] + (m[2] ? ' · ' + m[2] + ' line(s) with missing data, not counted' : ''); }],
+    [/^النتائج كثيرة \((\d+)\)\. تظهر أول (\d+) فقط؛ اكتب بحثًا أدق\.$/, function (m) { return 'Too many results (' + m[1] + '). The first ' + m[2] + ' are shown; please search in more detail.'; }],
+    [/^((?:.+ — )?)عدد الشيكات: ([\d,]+)(?: · الموردين: ([\d,]+))?(.*)$/, function (m) { return m[1] + 'Cheques: ' + m[2] + (m[3] ? ' · Suppliers: ' + m[3] : '') + m[4]; }],
+    [/^(إجمالي مبالغ|عدد|مبالغ وعدد) (شيكات المورد في كل فندق|الشيكات لكل فندق|الشيكات لكل مورد)$/, function (m) {
+      return { 'إجمالي مبالغ': 'Total amount', 'عدد': 'Number', 'مبالغ وعدد': 'Amount and number' }[m[1]] + ' of ' + { 'شيكات المورد في كل فندق': "the supplier's cheques in each hotel", 'الشيكات لكل فندق': 'cheques per hotel', 'الشيكات لكل مورد': 'cheques per supplier' }[m[2]]; }],
+    [/^(في كل الفنادق المتاحة لك|اضغط على فندق لعرض شيكاته|الأكبر أولًا · اضغط على مورد لعرض شيكاته فقط)( · طول العمود بالجنيه فقط، والعملات الأخرى مكتوبة بجانبه)?$/, function (m) {
+      return { 'في كل الفنادق المتاحة لك': 'In all the hotels you can see', 'اضغط على فندق لعرض شيكاته': 'Click a hotel to show its cheques', 'الأكبر أولًا · اضغط على مورد لعرض شيكاته فقط': 'Largest first · click a supplier to show only its cheques' }[m[1]] + (m[2] ? ' · bars show EGP only, other currencies are written beside them' : ''); }],
+    [/^لا توجد شيكات بحالة "(.+)" في الاختيار الحالي\.$/, function (m) { return 'No cheques with status "' + toEn(m[1]) + '" in the current selection.'; }],
+    [/^لا توجد شيكات لهذا المورد في (.+)\.$/, function (m) { return 'No cheques for this supplier in ' + m[1] + '.'; }],
+    [/^عرض باقي الموردين \(([\d,]+) مورد، ([\d,]+) شيك، (.+)\)$/, function (m) { return 'Show the other suppliers (' + m[1] + ' suppliers, ' + m[2] + ' cheques, ' + m[3] + ')'; }],
+    [/^عرض المزيد \(يظهر ([\d,]+) من ([\d,]+)\)$/, function (m) { return 'Show more (' + m[1] + ' of ' + m[2] + ' shown)'; }],
+    [/^(\S+) \(كود عام\)$/, function (m) { return m[1] + ' (general code)'; }],
     [/^(يناير|فبراير|مارس|أبريل|مايو|يونيو|يوليو|أغسطس|سبتمبر|أكتوبر|نوفمبر|ديسمبر) (\d{4})$/, function (m) { return MONTHS_EN[MONTHS_AR.indexOf(m[1])] + ' ' + m[2]; }],
     [/^سنة (\d{4}): (\d+) (إشعار|إشعارات)$/, function (m) { return 'Year ' + m[1] + ': ' + m[2] + (m[2] === '1' ? ' notice' : ' notices'); }],
     [/^مرحبًا، (.+)$/, function (m) { return 'Welcome, ' + m[1]; }],
@@ -1359,7 +1463,7 @@ function initPortal() {
     if (lang === 'en') out = toEn(out);
     return src.slice(0, i) + out + src.slice(i + core.length);
   }
-  var SKIP = '.notice, .stm-doc, #lview, [data-noi18n], script, style, textarea';
+  var SKIP = '.notice, .stm-doc, #lview, #tmOv, [data-noi18n], script, style, textarea';
   var seen = new WeakMap();                                             // text node -> {src, out}
   function doText(n) {
     var p = n.parentElement;
@@ -1370,11 +1474,23 @@ function initPortal() {
     seen.set(n, rec);
     if (n.data !== rec.out) n.data = rec.out;
   }
+  var seenA = new WeakMap();                                            // element -> {attribute: Arabic text}: box hints and phone labels
+  function doAttr(e) {
+    if (e.closest(SKIP) && !(e.tagName === 'TEXTAREA' && !e.parentElement.closest(SKIP))) return;
+    var rec = seenA.get(e) || {};
+    ['placeholder', 'data-l'].forEach(function (a) {
+      if (!e.hasAttribute(a)) return;
+      if (!(a in rec)) rec[a] = e.getAttribute(a);
+      var out = tr(rec[a]); if (e.getAttribute(a) !== out) e.setAttribute(a, out);
+    });
+    seenA.set(e, rec);
+  }
   function walk(root) {
     if (root.nodeType === 3) { doText(root); return; }
     if (root.nodeType !== 1 || root.closest(SKIP)) return;
     var it = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), n;
     while ((n = it.nextNode())) doText(n);
+    doAttr(root); root.querySelectorAll('[placeholder],[data-l]').forEach(doAttr);
   }
   function applyLang() {
     document.documentElement.lang = lang;
@@ -4386,5 +4502,12 @@ var TSESS = (function () {
   return { save: save };
 })();
 </script>
+<!-- LANG v2 (23-12-2026): the page title was lying over the language button (COMPACT v1), so the clicks never reached it.
+     The bar lets clicks through; only the button itself takes them -->
+<style id="sxLangTop">
+  html body .sx-tools{position:relative;z-index:20 !important;pointer-events:none}
+  html body .sx-tools .sx-tool{pointer-events:auto}
+  html[dir="ltr"] body #thChq .tc-sum{direction:ltr}
+</style>
 </body>
 </html>
