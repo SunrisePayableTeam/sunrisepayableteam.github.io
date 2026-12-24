@@ -196,6 +196,20 @@
 <script>
 /* SKIN v3 (24-12-2026): shared by the blocks below; the rest is at the end of the page (sxSkin3) */
 var S3 = { icon: {stm: '<svg viewBox="0 0 32 32"><path d="M7 3h13l6 6v20H7zM20 3v6h6M11 15h11M11 19.5h11M11 24h7"/></svg>',not: '<svg viewBox="0 0 32 32"><path d="M6 3h20v26l-3.3-2.4L19.3 29 16 26.6 12.7 29l-3.4-2.4L6 29zM12 19l8-8"/><circle cx="12.5" cy="11.5" r="1.6"/><circle cx="19.5" cy="18.5" r="1.6"/></svg>',chq: '<svg viewBox="0 0 32 32"><path d="M3 8h26v16H3zM7 13h9M7 18h6"/><path d="M18.5 18.5l2.5 2.5 4.5-5.5"/></svg>',letter: '<svg viewBox="0 0 32 32"><path d="M3 7h26v18H3zM3 8l13 10L29 8"/></svg>',manual: '<svg viewBox="0 0 32 32"><path d="M5 5h9a3 3 0 0 1 2 1 3 3 0 0 1 2-1h9v21h-9a3 3 0 0 0-2 1 3 3 0 0 0-2-1H5zM16 6v21"/></svg>'}, openNotice: function () { console.error('[SKIN3] ' + new Date().toISOString() + ' notice view not ready'); } };
+/* HOTELS v1 (24-12-2026): one rule for every screen = the agreed hotel order; a hotel with no entries is still shown, faded.
+   Same order as the "sort" column of the Hotels tab. A new hotel = one line here (an unknown code is shown last). */
+S3.HOTELS = [['GBH', 'فندق صن رايز جاردن بيتش'], ['MPH', 'فندق صن رايز مملوك بالاس'], ['CBH', 'فندق صن رايز كريستال باي'], ['HOH', 'فندق صن رايز هوليدايز'],
+  ['RMH', 'فندق صن رايز رويال مكادي'], ['TRH', 'فندق صن رايز توكانا'], ['SHH', 'فندق ميراكي'], ['AJH', 'فندق صن رايز اكوا جوي'], ['GSH', 'فندق صن رايز الما باي'],
+  ['ARH', 'فندق صن رايز انجم'], ['CPH', 'فندق صن رايز الورا'], ['DRH', 'فندق صن رايز سولارا'], ['RVH', 'فندق صن رايز سيرانو'], ['LJH', 'فندق صن رايز ازاليا'],
+  ['CAH', 'فندق صن رايز كاردينا'], ['CBS', 'فندق صن رايز جمان'], ['MBH', 'فندق صن رايز مكادي بوتيك']];
+S3.CODES = S3.HOTELS.map(function (h) { return h[0]; });
+S3.code = function (c) { return String(c == null ? '' : c).trim().toUpperCase(); };
+S3.rank = function (c) { var i = S3.CODES.indexOf(S3.code(c)); return i < 0 ? S3.CODES.length : i; };
+/** sorted copy; get(x) = hotel code; the order inside one hotel stays as it came */
+S3.sort = function (list, get) { return list.map(function (x, i) { return [x, S3.rank(get(x)), i]; }).sort(function (a, b) { return a[1] - b[1] || a[2] - b[2]; }).map(function (x) { return x[0]; }); };
+/** every hotel in order, then any unknown code found in the data */
+S3.all = function (codes) { return S3.CODES.concat(codes.filter(function (c, i) { return S3.CODES.indexOf(S3.code(c)) < 0 && codes.indexOf(c) === i; })); };
+S3.nameOf = function (c) { var h = S3.HOTELS[S3.rank(c)]; return h ? h[1] : String(c); };
 </script>
 <script>
   var $ = function (id) { return document.getElementById(id); };
@@ -395,7 +409,9 @@ function buildNotice(n) {
     return el;
   }
 
+  function noticeHotel(n) { return S3.code(String(n.ref || '').split('-')[0]); }
   function render(r) {
+    r.notices = S3.sort(r.notices, noticeHotel);        // HOTELS v1
     data = r;
     var box = $('notices'), list = $('sumList');
     box.innerHTML = ''; list.innerHTML = '';
@@ -416,8 +432,18 @@ function buildNotice(n) {
       var grs = document.createElement('div'); grs.className = 'amt grs num'; grs.textContent = n.totalGross;      // SKIN v3
       var vw = document.createElement('button'); vw.className = 'go vw'; vw.type = 'button'; vw.textContent = 'عرض';
       vw.addEventListener('click', function () { S3.openNotice(i); });
-      row.appendChild(info); row.appendChild(grs); row.appendChild(amt); row.appendChild(vw); row.appendChild(btn); list.appendChild(row);
+      row.appendChild(info); row.appendChild(grs); row.appendChild(amt); row.appendChild(vw); row.appendChild(btn); row.setAttribute('data-h', noticeHotel(n)); list.appendChild(row);
     });
+    if (r.notices.length) {                            // HOTELS v1: the other hotels, faded, each in its place
+      var have = r.notices.map(noticeHotel);
+      S3.CODES.forEach(function (c) {
+        if (have.indexOf(c) >= 0) return;
+        var o = document.createElement('div'), a = document.createElement('div'), b = document.createElement('div'), z = document.createElement('div');
+        o.className = 'sumrow off'; o.setAttribute('data-h', c); b.className = 's'; b.textContent = S3.nameOf(c); z.className = 'none'; z.textContent = 'لا توجد إشعارات';
+        a.appendChild(b); o.appendChild(a); o.appendChild(z);
+        list.insertBefore(o, [].filter.call(list.children, function (x) { return S3.rank(x.getAttribute('data-h')) > S3.rank(c); })[0] || null);
+      });
+    }
     $('pw').value = '';                               // never keep a password on screen
     showMsg('pmsg', '');
     $('formArea').style.display = 'none'; $('result').style.display = 'block';
@@ -1425,7 +1451,7 @@ function initPortal() {
     "آخر شهر": "Latest month",
     "إجمالي الرصيد المستحق": "Total balance due",
     "اختر الشهر من كارت الفندق لعرض الكشف.": "Choose the month on the hotel card to show the statement.",
-    "لا توجد حركات": "No entries",
+    "لا توجد حركات": "No entries", "لا توجد إشعارات": "No notices",
     // SKIN v3
     "الشيكات والموردون": "Cheques and suppliers", "موردون لديهم شيكات": "Suppliers with cheques", "تفاصيل الموردين": "Suppliers in detail",
     "حسب شهر المستحقات · اضغط على شهر لعرضه وحده": "By month of dues · click a month to show it alone",
@@ -2081,9 +2107,10 @@ initStmPages();
     // SKIN v3
     hotels: ['الفنادق', 'Hotels'],
     allHotels: ['كل الفنادق', 'All hotels'],
-    show1: ['عرض الشيكات', 'Show cheques'],
-    nReady: [' جاهز للتسليم', ' ready for collection'],
+    show1: ['عرض الشيكات', 'Show'],
+    nReady: [' جاهز للتسليم', ' ready'],
     count: ['عدد الشيكات: ', 'Cheques: '],
+    noChq: ['لا توجد شيكات', 'No cheques'],
     hReady: ['شيكات جاهزة للتسليم', 'Cheques ready for collection'],
     hNone: ['لا توجد شيكات جاهزة للتسليم حاليًا.', 'No cheques are ready for collection right now.'],
     hSign: ['شيكات تحت التوقيع: ', 'Cheques under signing: '],
@@ -2094,17 +2121,21 @@ initStmPages();
     timesH: ['مواعيد استلام الشيكات: ', 'Cheque collection hours: '],
     times: ['من الأحد إلى الخميس، من 1:00 إلى 3:00 مساءً، مع إحضار مستند الاستلام مختومًا بالختم الضريبي الأصلي.', 'Sunday to Thursday, 1:00 to 3:00 pm. Please bring the receipt document with the original tax stamp.']
   };
-  var RULES = [[
-    'يُرجى طباعة مستند الاستلام للشيك الجاهز وإحضاره عند الاستلام.',
-    'يُختم المستند بالختم الضريبي للشركة (المتضمن رقم التسجيل الضريبي المكوّن من 9 أرقام)، في المكان المخصص أسفل يسار المستند.',
-    'يجب أن يكون الختم أصليًا (ختمًا حيًّا)، ولا تُقبل الصور الملونة أو المطبوعة للختم.',
-    'مواعيد تسليم الشيكات: من الأحد إلى الخميس، من الساعة 1:00 حتى 3:00 مساءً طوال العام، مع مراعاة الإجازات الرسمية.'
+  var RULES = [[                                       // RULES v3 (24-12-2026): [title, text], one card each, icons in RULE_IC
+    ['اطبعوا مستند الاستلام', 'يُرجى طباعة مستند الاستلام للشيك الجاهز وإحضاره عند الاستلام.'],
+    ['اختموا المستند', 'بالختم الضريبي للشركة المتضمن رقم التسجيل الضريبي (9 أرقام)، في المكان المخصص أسفل يسار المستند.'],
+    ['الختم الأصلي فقط', 'يجب أن يكون الختم حيًّا، ولا تُقبل الصور الملونة أو المطبوعة للختم.'],
+    ['مواعيد التسليم', 'من الأحد إلى الخميس، من 1:00 إلى 3:00 مساءً طوال العام، مع مراعاة الإجازات الرسمية.']
   ], [
-    'Please print the receipt document for the ready cheque and bring it when collecting.',
-    'Stamp the document with the company tax stamp (showing the 9-digit tax registration number), in the box at the bottom left of the document.',
-    'The stamp must be an original (wet) stamp. Colour copies or printed images of the stamp are not accepted.',
-    'Cheque collection hours: Sunday to Thursday, 1:00 to 3:00 pm, all year round, except official holidays.'
+    ['Print the receipt document', 'Please print the receipt document for the ready cheque and bring it when collecting.'],
+    ['Stamp the document', 'With the company tax stamp showing the 9-digit tax registration number, in the box at the bottom left.'],
+    ['Original stamp only', 'The stamp must be a wet stamp. Colour copies or printed images of it are not accepted.'],
+    ['Collection hours', 'Sunday to Thursday, 1:00 to 3:00 pm, all year round, except official holidays.']
   ]];
+  var RULE_IC = ['<path d="M7 9V3h10v6M7 18H4v-7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v7h-3M7 14h10v7H7z"/>',
+    '<path d="M9.5 13c0-2.500-1.500-3.500-1.500-6a4 4 0 0 1 8 0c0 2.500-1.500 3.500-1.500 6M5 17v-2a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v2zM5 21h14"/>',
+    '<path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM8.500 12l2.500 2.500 4.500-5"/>',
+    '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.500 2"/>'];
   function en() { return document.documentElement.lang === 'en'; }
   function t(k) { return T[k][en() ? 1 : 0]; }
   function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined && txt !== null) e.textContent = txt; return e; }
@@ -2180,10 +2211,14 @@ initStmPages();
   result.insertBefore(box, result.firstChild);
 
   function rulesBox() {
-    var r = el('div', 'cq-rules'), ul = el('ul');
-    r.appendChild(el('b', '', t('rulesH')));
-    RULES[en() ? 1 : 0].forEach(function (x) { ul.appendChild(el('li', '', x)); });
-    r.appendChild(ul);
+    var r = el('div', 'cq-rules'), g = el('div', 'cq-rg');
+    r.appendChild(el('b', 'cq-rh', t('rulesH')));
+    RULES[en() ? 1 : 0].forEach(function (x, i) {
+      var c = el('div', 'cq-rc'), ic = el('span', 'cq-ri'), d = el('div');
+      ic.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + RULE_IC[i] + '</svg>';     // fixed icons from this file, no user data
+      d.appendChild(el('strong', '', x[0])); d.appendChild(el('span', '', x[1])); c.appendChild(ic); c.appendChild(d); g.appendChild(c);
+    });
+    r.appendChild(g);
     return r;
   }
 
@@ -2317,7 +2352,8 @@ initStmPages();
       rows.forEach(function (r) { if (!by[r.hotel]) { by[r.hotel] = []; ord.push(r.hotel); } by[r.hotel].push(r); });
       hd.appendChild(el('b', '', t('hotels'))); box.appendChild(hd);
       var g = el('div', 's3-hg');
-      ord.forEach(function (h1) {
+      S3.all(ord).forEach(function (h1) {                             // HOTELS v1
+        if (!by[h1]) { var o = el('div', 's3-hc off'); o.appendChild(el('b', '', S3.nameOf(h1))); o.appendChild(el('span', 'none', t('noChq'))); g.appendChild(o); return; }
         var L = by[h1], c = el('button', 's3-hc'), cur = {}, st = { SIGNING: 0, READY: 0, DELIVERED: 0, CLEARED: 0 }; c.type = 'button';
         L.forEach(function (r) { if (st.hasOwnProperty(r.status)) st[r.status]++; cur[r.currency] = (cur[r.currency] || 0) + Number(r.amount); });
         c.appendChild(el('b', '', L[0].hotel_name || h1)); c.appendChild(el('small', '', t('count') + L.length));
@@ -2401,6 +2437,7 @@ initStmPages();
     if (rd.length > 1) { var a = el('button', 'go', t('printAll')); a.type = 'button'; a.onclick = function () { printReceipts(rd); }; acts.appendChild(a); }
     f.appendChild(acts); rb1.appendChild(f);
   }
+  function inOrder(r) { r.rows = S3.sort(r.rows || [], function (x) { return x.hotel; }); return r; }   // HOTELS v1: cards, lists and printing
   function homeLoad() {
     if (!tok) return;
     var my = ++hSeq; hBusy = true; hErr = false; homeDraw();
@@ -2409,7 +2446,7 @@ initStmPages();
       .withSuccessHandler(function (r) {
         if (my !== hSeq || !tok) return;
         hBusy = false;
-        if (r && r.ok) { if (!busy) data = r; } else { hErr = true; console.error('supplier home: cheques refused: ' + (r && r.msg)); }
+        if (r && r.ok) { if (!busy) data = inOrder(r); } else { hErr = true; console.error('supplier home: cheques refused: ' + (r && r.msg)); }
         homeDraw();
       })
       .withFailureHandler(function (e) { if (my !== hSeq) return; hBusy = false; hErr = true; console.error('supplier home: supCheques failed: ' + (e && e.message)); homeDraw(); })
@@ -2426,7 +2463,7 @@ initStmPages();
           data = { err: r && r.expired ? t('expired') : (r && r.msg ? r.msg : t('fail')), expired: !!(r && r.expired) };
           if (r && r.expired) tok = '';
         } else {
-          data = r; filt = wantF || 'ALL'; hot = null; wantF = '';
+          data = inOrder(r); filt = wantF || 'ALL'; hot = null; wantF = '';
         }
         show();
       })
@@ -3061,6 +3098,7 @@ var TCHQ = (function () {
     var byHotel = one >= 0 || (hotel < 0 && !hit), src = byHotel ? mine : rows, c = {};
     src.forEach(function (r) { var k = byHotel ? r[0] : d.g[r[1]], x = c[k] || (c[k] = { i: +k, n: 0, cur: {} }); x.n++; addCur(x.cur, r); });
     var list = Object.keys(c).map(function (k) { var x = c[k]; x.e = x.cur.EGP || 0; return x; }), byAmt = mode !== 'cnt', fx = src.filter(function (r) { return r[5] !== 'EGP'; }).length;
+    if (byHotel) d.hotels.forEach(function (h, i) { if (!c[i]) list.push({ i: i, n: 0, cur: {}, e: 0 }); });   // HOTELS v1
     list.sort(byHotel ? function (a, b) { return a.i - b.i; } : function (a, b) { return (byAmt ? b.e - a.e : 0) || b.n - a.n || (d.codes[a.i].label < d.codes[b.i].label ? -1 : 1); });
     var max = Math.max.apply(null, list.map(function (x) { return x.n; })), maxE = Math.max.apply(null, list.map(function (x) { return x.e; })) || 1, b = el('div', 'tc-box'); b.id = 'tcChart';
     b.appendChild(el('h4', '', { amt: 'إجمالي مبالغ', cnt: 'عدد', both: 'مبالغ وعدد' }[mode] + ' ' + (byHotel ? (one >= 0 ? 'شيكات المورد في كل فندق' : 'الشيكات لكل فندق') : 'الشيكات لكل مورد')));
@@ -3074,13 +3112,13 @@ var TCHQ = (function () {
     var show = byHotel || allSup ? list : list.slice(0, TOP);
     show.forEach(function (x) {
       var name = byHotel ? hName(x.i) : d.codes[x.i].label;
-      var r = btn('tc-bar' + (byHotel ? '' : ' s') + (byAmt ? ' w' : '') + (one >= 0 && hotel >= 0 && x.i !== hotel ? ' dim' : ''), undefined, byHotel ? (one >= 0 ? null : function () { pick(x.i); }) : function () { setSup(d.codes[x.i].code); });
-      if (byHotel && one >= 0) r.disabled = true;
+      var r = btn('tc-bar' + (byHotel ? '' : ' s') + (byAmt ? ' w' : '') + (one >= 0 && hotel >= 0 && x.i !== hotel ? ' dim' : '') + (x.n ? '' : ' off'), undefined, byHotel ? (one >= 0 ? null : function () { pick(x.i); }) : function () { setSup(d.codes[x.i].code); });
+      if (byHotel && (one >= 0 || !x.n)) r.disabled = true;
       var cl = curList(x.cur), ns = el('span', '', name), bs = el('span', 'tc-bars'), v = el('span', 'tc-n');
       r.title = name + ': ' + num(x.n) + ' شيك · ' + cl.join(' · ');
       ns.dir = 'auto'; r.appendChild(ns);
       var bar = function (cls, p) { var u = el('u', cls), s = el('s'); s.style.width = (p > 0 ? Math.max(p * 100, 1) : 0) + '%'; u.appendChild(s); bs.appendChild(u); };
-      if (byAmt) { bar('', x.e / maxE); cl.forEach(function (t, k) { v.appendChild(k ? el('small', '', t) : document.createTextNode(t)); }); }
+      if (byAmt) { bar('', x.e / maxE); cl.forEach(function (t, k) { v.appendChild(k ? el('small', '', t) : document.createTextNode(t)); }); if (!x.n) v.textContent = '—'; }
       if (mode === 'cnt') { bar('', x.n / max); v.textContent = num(x.n); }
       if (mode === 'both') { bar('c', x.n / max); v.appendChild(el('small', '', num(x.n) + ' شيك')); }
       r.appendChild(bs); r.appendChild(v); b.appendChild(r);
@@ -3412,7 +3450,7 @@ var TCHQ = (function () {
       grid.textContent = '';
       totals(o.summary);
       if (hint) hint.textContent = 'اختر الشهر من كارت الفندق لعرض الكشف.';
-      o.hotels.forEach(function (h) {
+      S3.sort(o.hotels, function (h) { return h.code; }).forEach(function (h) {
         var c = mk('div', 'sx-hc' + (h.periods.length ? '' : ' off'));
         c.appendChild(mk('h4', '', h.name));
         if (h.periods.length) {
@@ -3838,7 +3876,6 @@ var TDASH = (function () {
   var ST = [['تحت التوقيع', 'var(--td-k)'], ['جاهز للتسليم', 'var(--td-b)'], ['تم التسليم', 'var(--td-b2)']];
   var NAMES = { GBH: 'Garden', MPH: 'Mamlouk', CBH: 'Crystal', HOH: 'Holidays', RMH: 'Makadi', TRH: 'Tucana', SHH: 'Meraki', AJH: 'Aqua Joy',
     GSH: 'Alma Bay', ARH: 'Anjum', CPH: 'Alora', DRH: 'Solara', RVH: 'Serano', LJH: 'Azalea', CAH: 'Cardina', CBS: 'Juman', MBH: 'Makadi Boutique' };
-  var ORDER = ['GBH', 'MPH', 'CBH', 'HOH', 'RMH', 'TRH', 'SHH', 'AJH', 'GSH', 'ARH', 'CPH', 'DRH', 'RVH', 'LJH', 'CAH', 'CBS', 'MBH'];
 
   var CSS = [
     '.td-root{--td-k:#111;--td-w:#fff;--td-b:#89cff0;--td-b2:#bfe4f7;--td-b3:#e8f6fd;color:var(--td-k);font-family:inherit}',
@@ -3957,9 +3994,9 @@ var TDASH = (function () {
     function showErr(msg) { body.innerHTML = ''; var d = el('div', 'td-card'); d.appendChild(el('div', 'td-err', msg)); body.appendChild(d); }
     function fillHotels(list) {
       var keep = state.hotel, cur = [].map.call(sHotel.options, function (o) { return o.value; }).join(',');
-      var hs = (list || []).slice().sort(function (a, b) { var x = ORDER.indexOf(a), y = ORDER.indexOf(b); return (x < 0 ? 99 : x) - (y < 0 ? 99 : y); });
+      var has = list || [], hs = S3.all(has);                         // HOTELS v1: a hotel with no cheques at all = faded, not selectable
       if (['ALL'].concat(hs).join(',') === cur) return;
-      sHotel.innerHTML = '<option value="ALL">كل الفنادق</option>' + hs.map(function (h) { return '<option value="' + h + '">' + hName(h) + '</option>'; }).join('');
+      sHotel.innerHTML = '<option value="ALL">كل الفنادق</option>' + hs.map(function (h) { return '<option value="' + h + '"' + (has.indexOf(h) < 0 ? ' disabled' : '') + '>' + hName(h) + '</option>'; }).join('');
       sHotel.value = hs.indexOf(keep) >= 0 ? keep : 'ALL';
     }
 
@@ -4038,11 +4075,12 @@ var TDASH = (function () {
 
       // الفنادق
       var c4 = card('الشيكات في كل فندق', 'العدد مقسّم على الحالة');
-      var hs = r.byHotel.slice().sort(function (a, b) { var x = ORDER.indexOf(a.h), y = ORDER.indexOf(b.h); return (x < 0 ? 99 : x) - (y < 0 ? 99 : y); });
+      var hs = S3.sort(r.byHotel, function (x) { return x.h; });
+      if (hs.length && r.hotel === 'ALL') hs = S3.all(hs.map(function (x) { return x.h; })).map(function (h) { return hs.filter(function (x) { return x.h === h; })[0] || { h: h, st: [0, 0, 0], egp: 0 }; });   // HOTELS v1
       var hMax = Math.max.apply(null, hs.map(function (x) { return x.st[0] + x.st[1] + x.st[2]; })) || 1;
       if (!hs.length) c4.appendChild(el('div', 'td-msg', 'لا توجد شيكات في هذه الفترة'));
       hs.forEach(function (x) {
-        var t = x.st[0] + x.st[1] + x.st[2], row = el('div', 'td-hb'); row.appendChild(el('span', '', hName(x.h)));
+        var t = x.st[0] + x.st[1] + x.st[2], row = el('div', 'td-hb' + (t ? '' : ' off')); row.appendChild(el('span', '', hName(x.h)));
         var holder = el('div'), stk = el('div', 'td-stk'); stk.setAttribute('data-w', t / hMax * 100);
         x.st.forEach(function (v, i) { var s = el('span'); s.style.cssText = 'height:100%;width:' + (t ? v / t * 100 : 0) + '%;background:' + ST[i][1]; stk.appendChild(s); });
         holder.appendChild(stk); row.appendChild(holder); row.appendChild(el('span', 'td-v num', fmt(t)));
@@ -4975,7 +5013,7 @@ html.s3:not(#_):not(#_) .s3-cols{display:grid;grid-template-columns:330px minmax
 html.s3:not(#_):not(#_) .s3-rail{background:#fff;border:1px solid var(--ln);border-radius:14px;padding:14px 12px}html.s3:not(#_):not(#_) .s3-rail.no,html.s3:not(#_):not(#_) .s3-rail.no+.s3-main .s3-empty{display:none}
 html.s3:not(#_):not(#_) .s3-rail>h3{display:block;margin:0 6px 8px;font-size:16px;font-weight:600}
 html.s3:not(#_):not(#_) .s3-rail .sx-hc-grid{display:block;margin:0 !important}
-html.s3:not(#_):not(#_) .s3-rail .sx-hc{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#fff;border:1px solid #E3ECF7;border-radius:12px;padding:8px 12px;margin-bottom:7px}html.s3:not(#_):not(#_) .s3-rail .sx-hc.off{display:none}html.s3:not(#_):not(#_) .s3-rail .sx-hc:has(.on){border:2px solid var(--md);padding:7px 11px}
+html.s3:not(#_):not(#_) .s3-rail .sx-hc{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#fff;border:1px solid #E3ECF7;border-radius:12px;padding:8px 12px;margin-bottom:7px}html.s3:not(#_):not(#_) .s3-rail .sx-hc.off{opacity:.5}html.s3:not(#_):not(#_) .s3-rail .sx-hc:has(.on){border:2px solid var(--md);padding:7px 11px}
 html.s3:not(#_):not(#_) .s3-rail h4{margin:0;font-size:14.5px;font-weight:600}html.s3:not(#_):not(#_) .s3-rail .m{flex-direction:row-reverse;justify-content:flex-end;gap:5px}
 html.s3:not(#_):not(#_) .s3-rail .m button{background:var(--lt);border:1px solid var(--lt);border-radius:16px;padding:3px 10px;font-size:12.5px;font-weight:600;color:var(--n)}html.s3:not(#_):not(#_) .s3-rail .m button:hover{border-color:var(--md)}html.s3:not(#_):not(#_) .s3-rail .m button.on{background:var(--bl);border-color:var(--bl);color:#fff}
 html.s3:not(#_):not(#_) .s3-of{display:block;font-size:13px;color:#5B6B84;padding:4px 8px 0}
@@ -5165,7 +5203,7 @@ html.s3:not(#_):not(#_) #lview>div:last-child{overflow-x:auto}
   html.s3:not(#_):not(#_) .td-root .td-grid+.td-card .td-hb{min-height:13px;font-size:11.5px;line-height:1.1}html.s3:not(#_):not(#_) .td-root .td-grid .td-card:nth-child(1) .td-hb{min-height:15px;font-size:12px}
   html.s3:not(#_):not(#_) #thHome .th-card{padding:5px 13px}html.s3:not(#_):not(#_) #thHome #tdWrap{flex-basis:280px}
   html.s3:not(#_):not(#_) #thChq .tc-sts .tc-card{padding:3px 13px}html.s3:not(#_):not(#_) #thChq .tc-sts .tc-card.on{padding:2px 12px}html.s3:not(#_):not(#_) #thChq .tc-cards .tc-card{padding:4px 11px}html.s3:not(#_):not(#_) #thChq .tc-cards .tc-card small{font-size:12px;line-height:1.35}html.s3:not(#_):not(#_) #thChq .tc-cards~.tc-hint{margin:3px 0 0 !important}
-  html.s3:not(#_):not(#_) .s3-lr{padding:4px 12px !important;margin-bottom:5px}html.s3:not(#_):not(#_) .s3-rows~.cq-rules{display:none}html.s3:not(#_):not(#_) .s3-hc{padding:6px 14px}html.s3:not(#_):not(#_) #sxChq .cq-rules ul{font-size:11.5px;line-height:1.4}html.s3:not(#_):not(#_) #sxChq .cq-rules{padding:4px 14px}
+  html.s3:not(#_):not(#_) .s3-lr{padding:4px 12px !important;margin-bottom:5px}html.s3:not(#_):not(#_) .s3-hc{padding:6px 14px}html.s3:not(#_):not(#_) #sxChq .cq-rules ul{font-size:11.5px;line-height:1.4}html.s3:not(#_):not(#_) #sxChq .cq-rules{padding:4px 14px}
   html.s3:not(#_):not(#_) .s3-rail .sx-hc{padding:2px 10px;margin-bottom:3px}html.s3:not(#_):not(#_) .s3-rail .sx-hc:has(.on){padding:1px 9px}html.s3:not(#_):not(#_) .s3-rail .m button{padding:1px 8px;font-size:12px}html.s3:not(#_):not(#_) .s3-rail h4{font-size:13.5px}
   html.s3:not(#_):not(#_) #tmOv .tm-grid:not(.tm-sc *) .tm-card span:not(.tm-by){display:none}html.s3:not(#_):not(#_) #tmOv.tm-home h3{margin:6px 0 4px}html.s3:not(#_):not(#_) #tmOv .tm-st>button{min-height:36px;padding:4px 10px}html.s3:not(#_):not(#_) #tmOv .tm-more{margin-top:7px}
 }
@@ -5185,6 +5223,37 @@ html.s3:not(#_):not(#_) .s3-fit .stm-sheet{height:auto;padding:16px 38px}html.s3
 html.s3:not(#_):not(#_) .s3-chg{display:none}
 html.s3:not(#_):not(#_) .s3-top .s3-chg{height:36px;padding:0 12px;font-size:12.5px;width:auto}
 }
+/* ---- HOTELS v1 (24-12-2026): a hotel with no entries = faded card, in its place ---- */
+html.s3:not(#_):not(#_) .s3-hc.off{opacity:.5;cursor:default;align-content:start}html.s3:not(#_):not(#_) .s3-hc.off:hover{border-color:var(--ln);background:#fff}html.s3:not(#_):not(#_) .s3-hc.off .none{grid-column:1/-1;font-size:13px;color:var(--mu)}
+html.s3:not(#_):not(#_) #sumList .sumrow.off{opacity:.5;align-content:start}html.s3:not(#_):not(#_) #sumList .sumrow.off .none{font-size:13px;color:var(--mu)}
+html.s3:not(#_):not(#_) #thChq .tc-bar.off,html.s3:not(#_):not(#_) .td-root .td-hb.off{opacity:.45}
+html.s3:not(#_):not(#_) .s3-rail .sx-hc.off .none{font-size:12px;color:var(--mu);white-space:nowrap}
+/* RULES v3: how to collect a cheque - always at the bottom of the cheque page */
+html.s3:not(#_):not(#_) #sxChq .cq-rules{background:linear-gradient(90deg,#DDEAFA,#EDF4FC) !important;border:1px solid var(--md) !important;border-radius:14px;padding:10px 14px;margin:0}
+html.s3:not(#_):not(#_) #sxChq .cq-rules .cq-rh{display:block;font-size:15.5px;font-weight:600;color:var(--n);margin:0 0 7px}
+html.s3:not(#_):not(#_) .cq-rg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}html.s3:not(#_):not(#_) .cq-rc{display:flex;gap:10px;align-items:center;background:#fff;border-radius:11px;padding:9px 12px}
+html.s3:not(#_):not(#_) .cq-ri{flex:none;width:38px;height:38px;border-radius:50%;background:var(--bl);display:flex;align-items:center;justify-content:center}html.s3:not(#_):not(#_) .cq-ri svg{width:20px;height:20px;fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+html.s3:not(#_):not(#_) .cq-rc strong{display:block;font-size:14px;font-weight:600;color:var(--n);line-height:1.5}html.s3:not(#_):not(#_) .cq-rc div>span{display:block;font-size:12.5px;line-height:1.6;color:#33475F}
+@media (min-width:821px) and (max-width:1099px){html.s3:not(#_):not(#_) .cq-rg{grid-template-columns:1fr 1fr}}
+@media (min-width:1100px) and (min-height:540px){
+  html.s3:not(#_):not(#_) #sxChq .cq-rules{padding:6px 12px 8px;margin-top:auto}html.s3:not(#_):not(#_) #sxChq .cq-rules .cq-rh{font-size:14.5px;margin:0 0 4px}html.s3:not(#_):not(#_) .cq-rc{padding:5px 11px}html.s3:not(#_):not(#_) .cq-rc strong{font-size:13.5px;line-height:1.4}html.s3:not(#_):not(#_) .cq-rc div>span{font-size:12px;line-height:1.45}html.s3:not(#_):not(#_) .cq-ri{width:34px;height:34px}
+  /* statement: 17 hotels share the height of the column */
+  html.s3:not(#_):not(#_) .s3-rail{display:flex;flex-direction:column}html.s3:not(#_):not(#_) .s3-rail.no{display:none}html.s3:not(#_):not(#_) .s3-rail>*{flex:none}html.s3:not(#_):not(#_) .s3-rail .sx-hc-grid{flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:2px}html.s3:not(#_):not(#_) .s3-rail .sx-hc{flex:1 1 0;min-height:20px;max-height:40px;box-sizing:border-box;margin:0;padding-block:0}html.s3:not(#_):not(#_) .s3-rail .sx-hc:has(.on){padding-block:0}html.s3:not(#_):not(#_) .s3-rail .sx-hc h4{line-height:1.3}html.s3:not(#_):not(#_) .s3-rail .m button{line-height:1.35;padding-block:1px}
+  html.s3:not(#_):not(#_) .s3-hg{grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}html.s3:not(#_):not(#_) .s3-hc{padding:7px 12px;gap:0 8px;align-items:center}
+  html.s3:not(#_):not(#_) .s3-hc b{grid-column:1/-1;font-size:14.5px;line-height:1.45;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}html.s3:not(#_):not(#_) .s3-hc small{grid-column:2;grid-row:2;font-size:12px;white-space:nowrap}html.s3:not(#_):not(#_) .s3-hc strong{grid-column:1;font-size:15px;line-height:1.45;white-space:nowrap}
+  html.s3:not(#_):not(#_) .s3-hc .s3-sg{margin:3px 0 4px;height:7px}html.s3:not(#_):not(#_) .s3-hc .ft{gap:6px}html.s3:not(#_):not(#_) .s3-hc .ob{padding:1px 10px;font-size:12px;white-space:nowrap}html.s3:not(#_):not(#_) .s3-hc em{padding:2px 9px;font-size:11.5px;white-space:nowrap}
+  html.s3:not(#_):not(#_) #tcChart .tc-bar:not(.s){padding:1px 0;line-height:1.35}html.s3:not(#_):not(#_) #tcChart .tc-hint{margin-bottom:5px}html.s3:not(#_):not(#_) #tcChart .tc-md{margin-bottom:6px}
+  html.s3:not(#_):not(#_) #sumList{grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}html.s3:not(#_):not(#_) #sumList .sumrow .s{font-size:14.5px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}html.s3:not(#_):not(#_) #sumList .sumrow>div{min-width:0}
+}
+@media (min-width:1100px) and (min-height:540px) and (max-height:665px){
+  html.s3:not(#_):not(#_) .s3-rail{padding:4px 8px}html.s3:not(#_):not(#_) .s3-rail>h3{margin:0 4px 2px;font-size:13.5px}html.s3:not(#_):not(#_) .s3-rail .sx-hc-grid{gap:1px}html.s3:not(#_):not(#_) .s3-rail .sx-hc{min-height:18px;border-radius:7px;margin:0;padding-block:0}html.s3:not(#_):not(#_) .s3-rail .sx-hc:has(.on){padding-block:0}html.s3:not(#_):not(#_) .s3-rail h4{font-size:12.5px;line-height:1.15}html.s3:not(#_):not(#_) .s3-rail .m button{padding:0 8px;font-size:11px;line-height:1.3}html.s3:not(#_):not(#_) .s3-rail .sx-hc.off .none{font-size:11px;line-height:1.15}
+  html.s3:not(#_):not(#_) #sxChq .cq-rules{padding:4px 8px;display:flex;align-items:center;gap:10px}html.s3:not(#_):not(#_) #sxChq .cq-rules .cq-rh{width:78px;flex:none;font-size:13px;line-height:1.4;margin:0}html.s3:not(#_):not(#_) .cq-rg{flex:1;gap:7px}html.s3:not(#_):not(#_) .cq-rc{padding:3px 8px;gap:7px}html.s3:not(#_):not(#_) .cq-rc strong{font-size:12.5px;line-height:1.3}html.s3:not(#_):not(#_) .cq-rc div>span{font-size:11px;line-height:1.35}html.s3:not(#_):not(#_) .cq-ri{width:26px;height:26px}html.s3:not(#_):not(#_) .cq-ri svg{width:15px;height:15px}
+  html.s3:not(#_):not(#_) .s3-hc{padding:3px 11px}html.s3:not(#_):not(#_) .s3-hc .s3-sg{margin:1px 0 2px;height:6px}html.s3:not(#_):not(#_) .s3-hg{gap:6px;margin-bottom:6px}html.s3:not(#_):not(#_) .s3-hc b{font-size:14px;line-height:1.35}html.s3:not(#_):not(#_) .s3-hc strong{font-size:14px;line-height:1.35}html.s3:not(#_):not(#_) .s3-hc .ob{padding:0 9px;font-size:11.5px}html.s3:not(#_):not(#_) .s3-hc em{padding:0 8px;font-size:11px}
+  html.s3:not(#_):not(#_) #sxChq .cq-sub{display:none}html.s3:not(#_):not(#_) #sxChq .cq-kc{padding:3px 13px}html.s3:not(#_):not(#_) #sxChq .cq-kc.on{padding:2px 12px}html.s3:not(#_):not(#_) #sxChq .cq-k{margin-bottom:5px}
+  html.s3:not(#_):not(#_) #tcChart .tc-bar:not(.s){padding:0;font-size:12px;line-height:1.2}
+  html.s3:not(#_):not(#_) #sumList{gap:6px}html.s3:not(#_):not(#_) #sumList .sumrow{padding:3px 12px;gap:0 8px}html.s3:not(#_):not(#_) #sumList .sumrow button{height:25px;margin-top:3px}
+}
+@media (max-width:820px){html.s3:not(#_):not(#_) .cq-rg{grid-template-columns:minmax(0,1fr);gap:7px}html.s3:not(#_):not(#_) .cq-rc{padding:8px 11px}html.s3:not(#_):not(#_) .s3-hc.off{padding:7px 13px}html.s3:not(#_):not(#_) .s3-hc.off .none{grid-column:2;grid-row:1}html.s3:not(#_):not(#_) #sumList .sumrow.off .none{grid-column:2/-1;grid-row:1}}
 </style>
 <script>
 (function () {
@@ -5254,9 +5323,9 @@ html.s3:not(#_):not(#_) .s3-top .s3-chg{height:36px;padding:0 12px;font-size:12.
   var pick = ask && ask.querySelectorAll('.sx-stm-row')[1], grid = ask && ask.querySelector('.sx-hc-grid'), kp = ask && ask.querySelector('.sx-stm-kpis');
   if (ask && sbar && view && pick && grid && kp) {
     var cols = el('div', 's3-cols'), rail = el('div', 's3-rail sx-stm-ctl'), main = el('div', 's3-main'), top = el('div', 's3-top sx-stm-ctl');
-    var tt = el('h3'), tH = el('span'), tM = el('span'), acts = el('div', 'ac'), none = el('div', 's3-of'), empty = el('div', 's3-empty sx-stm-ctl', 'اختر الشهر من قائمة الفنادق لعرض الكشف.'), tip = el('div', 's3-tip sx-stm-ctl', 'اضغط على الكشف لتكبيره.');
+    var tt = el('h3'), tH = el('span'), tM = el('span'), acts = el('div', 'ac'), empty = el('div', 's3-empty sx-stm-ctl', 'اختر الشهر من قائمة الفنادق لعرض الكشف.'), tip = el('div', 's3-tip sx-stm-ctl', 'اضغط على الكشف لتكبيره.');
     tt.appendChild(tH); tt.appendChild(document.createTextNode(' ')); tt.appendChild(tM);
-    rail.appendChild(el('h3', '', 'الفندق والشهر')); rail.appendChild(grid); rail.appendChild(none);
+    rail.appendChild(el('h3', '', 'الفندق والشهر')); rail.appendChild(grid);
     acts.appendChild(sbar); acts.appendChild(pick); top.appendChild(tt); top.appendChild(acts);
     main.appendChild(top); main.appendChild(empty); main.appendChild(tip); main.appendChild(view);
     cols.appendChild(rail); cols.appendChild(main); stm.appendChild(cols);
@@ -5270,10 +5339,10 @@ html.s3:not(#_):not(#_) .s3-top .s3-chg{height:36px;padding:0 12px;font-size:12.
     grid.addEventListener('click', function (e) { if (e.target.closest('button')) all = false; }, true);
     new MutationObserver(sheets).observe(view, { childList: true });
     new MutationObserver(function () {                         // new hotel list: short month names when they are all in one year
-      var bs = [].slice.call(grid.querySelectorAll('.m button')), yr = {}, off = grid.querySelectorAll('.sx-hc.off').length;
+      var bs = [].slice.call(grid.querySelectorAll('.m button')), yr = {};
       bs.forEach(function (b) { var y = b.querySelector('.y'); if (y) { yr[y.textContent.trim()] = 1; b.title = y.textContent.trim(); } });
       grid.classList.toggle('y1', Object.keys(yr).length === 1);
-      none.textContent = off ? 'لا توجد حركات في ' + off + ' من الفنادق' : ''; rail.classList.toggle('no', !grid.firstChild);
+      rail.classList.toggle('no', !grid.firstChild);
       all = false; sheets();
     }).observe(grid, { childList: true });
     view.addEventListener('click', function () { if (window.innerWidth <= 820 && view.querySelector('.stm-sheet')) view.classList.toggle('s3-big'); });
