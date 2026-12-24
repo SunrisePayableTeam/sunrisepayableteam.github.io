@@ -3172,6 +3172,7 @@ var TCHQ = (function () {
       '#thHome .th-card:hover{border-color:#8FB3E3}',
       '#thHome .th-card b{font-size:15px}#thHome .th-card span{font-size:12px;opacity:.75;line-height:1.6}',
       '#thHome .th-card[disabled]{opacity:.45;cursor:default}',
+      '@media screen and (min-width:821px){html body #thHome .th-grid.th-view{grid-template-columns:repeat(4,minmax(0,1fr)) !important}}',
       '.th-top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}',
       '.th-top b{font-size:16px}',
       '#thSearch .th-row{display:flex;gap:8px;margin-top:6px}#thSearch .th-row input{flex:1;min-width:0}',
@@ -3231,6 +3232,13 @@ var TCHQ = (function () {
       grid.appendChild(b);
     });
     home.appendChild(grid);
+    // VIEWER v1 (24-12-2026): view-only member = no supplier login letter (it shows passwords). The server refuses it too.
+    var viewer = false;
+    function setViewer(v) {
+      viewer = v === true;
+      grid.classList.toggle('th-view', viewer);
+      grid.querySelector('[data-k="letter"]').style.display = viewer ? 'none' : '';
+    }
 
     // ---- 3) search ----
     var srch = mk('div', { id: 'thSearch', style: 'display:none' });
@@ -3272,6 +3280,7 @@ var TCHQ = (function () {
       srch.style.display = s === 'search' ? '' : 'none';
       cWrap.style.display = s === 'chqs' ? '' : 'none';
       document.body.classList.toggle('tc-wide', s === 'chqs');   // cheque tracking uses the whole screen width
+      if (login) setViewer(false);
       if (login) TCHQ.reset();                           // signed out: no cheque data stays in the page
       letterBox.style.display = s === 'letter' ? '' : 'none'; lTop.style.display = s === 'letter' ? '' : 'none';
       if (tcpRow) tcpRow.style.display = (login || s === 'home') ? '' : 'none';
@@ -3282,7 +3291,7 @@ var TCHQ = (function () {
       if (login) document.dispatchEvent(new Event('team-signed-out'));   // SESSION v1
     }
     function pickKind(x) {
-      if (x.off) return;
+      if (x.off || (viewer && x.k === 'letter')) return;
       kind = x.k;
       if (x.k === 'manual') {                        // TEAM MANUAL v1: الدليل بيفتح ملء الشاشة فوق البوابة
         if (typeof TMAN === 'undefined') { console.error(TAG + ' ' + new Date().toISOString() + ' TMAN module missing'); return; }
@@ -3316,7 +3325,7 @@ var TCHQ = (function () {
       bIn.disabled = true;
       call('teamSearch', [tpw.value, ''], function (o) {
         bIn.disabled = false;
-        if (o && tpw.value) { stage('home'); document.dispatchEvent(new Event('team-signed-in')); }
+        if (o && tpw.value) { setViewer(o.viewer); stage('home'); document.dispatchEvent(new Event('team-signed-in')); }
       }, inMsg);
     };
     $('tpass').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); bIn.click(); } });
@@ -3371,13 +3380,14 @@ var TCHQ = (function () {
 
     // SESSION v1 (23-12-2026): used by TSESS to remember the open screen and to come back to it after a refresh
     window.THOME = {
-      state: function () { return { stage: card.getAttribute('data-stage'), kind: kind, q: q.value.slice(0, 60), lq: lq.value.slice(0, 60), code: lastCode }; },
+      state: function () { return { stage: card.getAttribute('data-stage'), kind: kind, q: q.value.slice(0, 60), lq: lq.value.slice(0, 60), code: lastCode, viewer: viewer }; },
       go: function (s) {
         function by(k) { return KINDS.filter(function (x) { return x.k === k; })[0]; }
         var base = s.view === 'sup' || s.view === 'manual' ? s.stage : s.view, x = by(s.kind);
+        setViewer(s.viewer);
         teamLink.click();                                // the same way in as the link: team card, home screen
         if (base === 'search' && x && NAV[x.k]) { pickKind(x); q.value = String(s.q || ''); if (s.view === 'search' && q.value) find(); }
-        else if (base === 'letter') { stage('letter'); lq.value = String(s.lq || ''); if (s.view === 'letter' && lq.value) $('lfind').click(); }
+        else if (base === 'letter' && !viewer) { stage('letter'); lq.value = String(s.lq || ''); if (s.view === 'letter' && lq.value) $('lfind').click(); }
         else if (base === 'chqs') pickKind(by('chq'));
         if (s.view === 'manual') pickKind(by('manual'));
         if (s.view === 'sup' && /^[A-Z0-9&]{3,20}$/.test(String(s.code)) && NAV[s.tab]) { var keep = kind; kind = s.tab; open(s.code, null, inMsg); kind = keep; }
