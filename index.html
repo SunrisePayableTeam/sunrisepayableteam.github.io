@@ -3887,59 +3887,63 @@ var TCHQ = (function () {
 </style>
 <!-- TEAM DASHBOARD v1 (2026-12-17): لوحة الشيكات تحت كروت صفحة الفريق -->
 <script>
-/* ---------- TEAM CHARTS v2 (26-12-2026): رسوم الشيكات الجديدة بدل لوحة DASH v1 (قرار محمد) ----------
- * TDASH.mount(container, {api, pw}) زي ما كانت. البيانات = r.act من teamDash (dashActBuild_ في Dashboard.gs).
- * المنتظر سحبه من البنك · لم يُسلَّم بعد (بالعمر) · سرعة الصرف · صُرف ولم يُسجَّل · الشيكات المتأخرة (الضغط على فندق يفلترها).
- * الكلام بلغتين هنا (data-noi18n)، وكل نص بـ textContent. الألوان من متغيرات SKIN v3 + --c0..--c4. */
+/* ---------- TEAM CHARTS v3 (26-12-2026): المنتظر سحبه + تايم لاين الاستحقاق + أيام متاحة + سرعة الصرف (قرار محمد) ----------
+ * TDASH.mount(container, {api, pw}) زي ما كانت. البيانات = r.act من teamDash (dashActBuild_ في Dashboard.gs): dueD = [بنك، فندق، استحقاق، مبلغ، عدد].
+ * التايم لاين: ضغطة = يوم، سحب بالماوس = كذا يوم، أو من / إلى. نفس تاريخ الاستحقاق اللي في ملف البنك (من غير ترحيل الجمعة والسبت).
+ * اتشال في v3: لم يُسلَّم بعد، صُرف ولم يسجّله المحاسب، محتاج متابعة.
+ * الكلام بلغتين هنا (data-noi18n)، وكل نص بـ textContent. الألوان من متغيرات SKIN v3 + --c1..--c4. */
 var TDASH = (function () {
   'use strict';
   var NAMES = { GBH: 'Garden', MPH: 'Mamlouk', CBH: 'Crystal', HOH: 'Holidays', RMH: 'Makadi', TRH: 'Tucana', SHH: 'Meraki', AJH: 'Aqua Joy',
     GSH: 'Alma Bay', ARH: 'Anjum', CPH: 'Alora', DRH: 'Solara', RVH: 'Serano', LJH: 'Azalea', CAH: 'Cardina', CBS: 'Juman', MBH: 'Makadi Boutique' };
+  var BACK = 7, AHEAD = 30, MAXA = 45;                          // timeline: days before today, days after today (up to MAXA if there are dues)
   var T = {
     loading: ['جارٍ تحميل الشيكات...', 'Loading cheques...'],
     fail: ['تعذّر تحميل البيانات. يُرجى المحاولة مرة أخرى.', 'Could not load the data. Please try again.'],
     retry: ['إعادة المحاولة', 'Try again'],
-    k1: ['المستحق سحبه', 'Due at the bank'], k1s: ['مع الموردين، مستحق حتى {0}', 'With suppliers, due up to {0}'],
-    k2: ['مستحق لاحقًا', 'Due later'], k2s: ['مع الموردين، بتاريخ بعد {0}', 'With suppliers, dated after {0}'],
-    k3: ['لم يُسلَّم منذ أكثر من 7 أيام', 'Not collected for over 7 days'], k3s: ['{0} شيك من {1}', '{0} of {1} cheques'],
-    k4: ['صُرف ولم يسجّله المحاسب', 'Cashed, not recorded'], k4s: ['{0} شيك في آخر 30 يومًا', '{0} cheques in the last 30 days'],
-    due: ['المنتظر سحبه من البنك', 'Waiting to be cashed'], dueS: ['شيكات مع الموردين ولم تُصرف', 'With suppliers, not cashed yet'],
-    both: ['البنكان', 'Both banks'], byH: ['بالفندق', 'By hotel'], byD: ['بالتاريخ', 'By date'], byF: ['أيام متاحة', 'Free days'],
-    fS: ['الشيكات المسلَّمة فقط · الأفتح = مستحقات أقل', 'Collected cheques only · lighter = less due'], fH: ['أيام متاحة للاستحقاق · ', 'Free due dates · '], free: ['فاضي', 'Free'], best: ['الأقل استحقاقًا', 'Least due'], wd: ['الأحد,الاثنين,الثلاثاء,الأربعاء,الخميس', 'Sun,Mon,Tue,Wed,Thu'], hotel: ['الفندق', 'Hotel'], upto: ['حتى', 'Up to'], upTo: ['مستحق حتى ', 'Due up to '],
-    d0: ['اليوم', 'Today'], d1: ['يوم العمل القادم', 'Next bank day'], d7: ['خلال 7 أيام', 'Within 7 days'], d30: ['خلال 30 يومًا', 'Within 30 days'], old: ['فات موعده ولم يُصرف', 'Past due, not cashed'], far: ['تواريخ أبعد', 'Later dates'],
-    wk: ['استحقاق الجمعة والسبت محسوب على الأحد', 'Friday and Saturday dues are counted on Sunday'], dueH: ['المنتظر سحبه · ', 'Waiting · '], noD: ['لا توجد شيكات منتظرة.', 'No cheques waiting.'], later: ['مستحق بعد ذلك', 'Due later'],
-    asof: ['ملف البنك: ', 'Bank file: '], noDue: ['لم يصل ملف موقف البنك بعد.', 'No bank situation file yet.'],
-    age: ['لم يُسلَّم بعد', 'Not collected yet'], ageS: ['العمر من يوم إنشاء الشيك على بوابة التوقيعات', 'Age since the cheque was created on E-Signature'],
-    a0: ['حتى 7 أيام', 'Up to 7 days'], a1: ['8 – 14', '8 – 14'], a2: ['أكثر من 14', 'Over 14'],
-    sp: ['المورد يصرف بعد كام يوم', 'Days until cashed'], spS: ['من تاريخ الاستحقاق حتى الصرف', 'From due date to bank date'],
+    k1: ['المستحق في الفترة المحددة', 'Due in the selected period'],
+    k2: ['فات موعده ولم يُصرف', 'Past due, not cashed'], k2s: ['استحقاق قبل {0}', 'Due before {0}'],
+    k3: ['إجمالي المنتظر سحبه', 'Total waiting to be cashed'], k3s: ['كل التواريخ', 'All dates'],
+    due: ['المنتظر سحبه من البنك', 'Waiting to be cashed'], dueS: ['شيكات مع الموردين ولم تُصرف · المستحق على كل فندق في الفترة المحددة', 'With suppliers, not cashed yet · due per hotel in the selected period'],
+    both: ['البنكان', 'Both banks'], hotel: ['الفندق', 'Hotel'], all: ['كل الفنادق', 'All hotels'],
+    tl: ['تاريخ الاستحقاق', 'Due date'], tlS: ['اضغط على يوم، أو اسحب بالماوس على عدة أيام', 'Click a day, or drag across several days'], tlT: ['اضغط على يوم، أو حدد من / إلى لعدة أيام', 'Tap a day, or use From / To for several days'],
+    q0: ['حتى اليوم', 'Up to today'], q7: ['الـ 7 أيام القادمة', 'Next 7 days'], q30: ['الـ 30 يومًا القادمة', 'Next 30 days'], qA: ['الكل', 'All'],
+    from: ['من', 'From'], to: ['إلى', 'To'], old: ['أقدم', 'Older'], far: ['أبعد', 'Later'], today: ['اليوم', 'Today'], upTo: ['حتى {0}', 'Up to {0}'], since: ['من {0} وما بعده', 'From {0} onwards'],
+    before: ['قبل {0}', 'Before {0}'], after: ['بعد {0}', 'After {0}'],
+    fH: ['أيام متاحة للاستحقاق · ', 'Free due dates · '], fS: ['الشيكات المسلَّمة فقط · استحقاق الجمعة والسبت محسوب على الأحد', 'Collected cheques only · Friday and Saturday counted on Sunday'], free: ['فاضي', 'Free'], best: ['الأقل استحقاقًا', 'Least due'], wd: ['الأحد,الاثنين,الثلاثاء,الأربعاء,الخميس', 'Sun,Mon,Tue,Wed,Thu'],
+    noDue: ['لم يصل ملف موقف البنك بعد.', 'No bank situation file yet.'], asof: ['ملف البنك: ', 'Bank file: '],
+    sp: ['المورد يصرف بعد كام يوم', 'Days until cashed'], spS: ['من تاريخ الاستحقاق حتى الصرف · كل الفنادق', 'From due date to bank date · all hotels'],
     s0: ['في يومه أو قبله', 'On or before due'], s1: ['1 – 3 أيام', '1 – 3 days'], s2: ['4 – 7 أيام', '4 – 7 days'], s3: ['8 – 14 يومًا', '8 – 14 days'], s4: ['أكثر من 14', 'Over 14 days'],
-    ms: ['صُرف ولم يسجّله المحاسب', 'Cashed, not recorded'], msS: ['عدد الشيكات لكل فندق · آخر 30 يومًا', 'Cheques per hotel · last 30 days'],
-    late: ['محتاج متابعة', 'Needs follow-up'], lateH: ['الشيكات المتأخرة · ', 'Late cheques · '], lateS: ['لم تُسلَّم منذ أكثر من 7 أيام · الأكبر مبلغًا', 'Not collected for over 7 days · largest first'],
-    all: ['كل الفنادق', 'All hotels'], none: ['لا توجد شيكات متأخرة.', 'No late cheques.'], chq: ['شيك ', 'Cheque '], days: ['منذ {0} يومًا', '{0} days'],
-    upd: ['آخر تحديث: ', 'Updated: '], fx: ['عملات أجنبية لم تُسلَّم: ', 'Foreign currency not collected: '], bad: ['{0} سطر بياناته ناقصة وغير محسوب', '{0} rows with missing data, not counted'], egp: ['المبالغ بالجنيه', 'Amounts in EGP'], n: [' شيك', ' cheques']
+    upd: ['آخر تحديث: ', 'Updated: '], bad: ['{0} سطر بياناته ناقصة وغير محسوب', '{0} rows with missing data, not counted'], egp: ['المبالغ بالجنيه', 'Amounts in EGP'], n: [' شيك', ' cheques']
   };
   var CSS = [
-    '.cd{--c0:#D3E3F6;--c1:#4A82C4;--c2:#BFD9F5;--c3:#8DB6E6;--c4:#2F67A8;--tr:#F0F5FC;--sf:#fff;color:var(--n);font-size:13px;line-height:1.4;display:flex;flex-direction:column;gap:8px;flex:1;min-height:0}',
-    'html.dk .cd{--c0:#2C4A70;--c1:#6FA3DC;--c2:#35557D;--c3:#5B8BC4;--c4:#A9CDF5;--tr:#101B2D;--sf:#172338}',
-    '.cd *{box-sizing:border-box}.cd .cd-k{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;flex:none}',
+    '.cd{--c1:#4A82C4;--c2:#BFD9F5;--c4:#2F67A8;--tr:#F0F5FC;--sf:#fff;color:var(--n);font-size:13px;line-height:1.4;display:flex;flex-direction:column;gap:8px;flex:1;min-height:0}',
+    'html.dk .cd{--c1:#6FA3DC;--c2:#35557D;--c4:#A9CDF5;--tr:#101B2D;--sf:#172338}',
+    '.cd *{box-sizing:border-box}.cd .cd-k{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;flex:none}',
     '.cd .cd-t{background:var(--sf);border:1px solid var(--ln);border-radius:12px;padding:5px 14px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}.cd .cd-t:first-child{background:var(--lt);border:2px solid var(--md)}',
     '.cd .cd-t strong{font-size:13.5px;font-weight:600}.cd .cd-t small{font-size:12px;color:var(--mu);grid-column:1}.cd .cd-t b{grid-column:2;grid-row:1/3;font-size:21px;font-weight:600;direction:ltr}',
-    '.cd .cd-g{flex:1;min-height:0;display:grid;grid-template-columns:1.15fr 1.15fr .9fr 1.1fr;gap:8px}.cd .cd-s{display:flex;flex-direction:column;gap:8px;min-height:0;min-width:0}',
-    '.cd .cd-c{background:var(--sf);border:1px solid var(--ln);border-radius:12px;padding:8px 12px;min-width:0;min-height:0;display:flex;flex-direction:column;overflow:auto}.cd .cd-s .cd-c{flex:1.7}.cd .cd-s .cd-c:first-child{flex:none}',
-    '.cd h3{margin:0;font-size:14.5px;font-weight:600}.cd p{margin:0 0 3px;font-size:12px;color:var(--mu)}.cd .cd-r{flex:1;display:flex;flex-direction:column;min-height:0}',
-    '.cd .cd-h{flex:1 1 16px;min-height:15px;max-height:30px;display:grid;grid-template-columns:78px minmax(0,1fr) 48px;gap:8px;align-items:center;width:100%;height:auto;margin:0;padding:0 4px;border:0;border-radius:6px;background:none;color:inherit;font:inherit;font-size:12.5px;line-height:1.15;text-align:left;direction:ltr;cursor:pointer}',
-    '.cd .cd-h:hover{background:var(--lt)}.cd .cd-h.on{background:var(--hd);font-weight:600}.cd .cd-h.off{opacity:.45}.cd .cd-h>:last-child{text-align:right}.cd .cd-h>:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
-    '.cd .cd-b{display:flex;gap:2px;height:11px;border-radius:4px;overflow:hidden;background:var(--tr)}.cd .cd-b i{display:block;flex:none}',
-    '.cd .cd-p .cd-h{grid-template-columns:112px minmax(0,1fr) 40px;cursor:default;direction:inherit;text-align:start}.cd .cd-p .cd-h:hover{background:none}.cd .cd-p .cd-h>:last-child{text-align:end}.cd .cd-p .cd-h{flex:none;height:19px}',
-    '.cd .cd-l{display:flex;flex-wrap:wrap;gap:3px 14px;font-size:12px;margin-top:5px;flex:none}.cd .cd-l i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-inline-end:5px}',
-    '.cd .cd-q{display:flex;gap:4px;margin-bottom:3px;flex:none}.cd .cd-q button,.cd .cd-all{height:22px;padding:0 11px;border:1px solid var(--ln);border-radius:12px;background:var(--sf);color:var(--n);font:inherit;font-size:12px;cursor:pointer}.cd .cd-q .on{background:var(--hd);font-weight:600}',
-    '.cd .cd-q{flex-wrap:wrap}.cd .cd-q+.cd-q{align-items:center;font-size:12px}.cd .cd-q select{height:24px;min-height:0;width:auto;padding:0 6px;font:inherit;font-size:12px;border-radius:8px}.cd .cd-d .cd-h{grid-template-columns:128px minmax(0,1fr) 48px;cursor:default;direction:inherit;text-align:start}.cd .cd-d .cd-h>:last-child{text-align:end}.cd .cd-d .cd-h.old{font-weight:600}',
-    '.cd .cd-w{flex:1;min-height:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:auto;grid-auto-rows:minmax(34px,1fr);gap:4px;overflow:auto;padding:2px}.cd .cd-w b{font-size:11.5px;font-weight:600;text-align:center}.cd .cd-w div{border:1px solid var(--ln);border-radius:8px;padding:2px 3px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:12.5px;line-height:1.25}.cd .cd-w div small{font-size:11px}.cd .cd-w .past{visibility:hidden}.cd .cd-w .best{border:2px solid var(--md);font-weight:600}.cd .cd-w .dkc{color:#fff}html.dk .cd .cd-w .dkc{color:#0E1726}',
-    '.cd .cd-x{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;padding:4px 0;border-top:1px solid var(--ln);line-height:1.35}.cd .cd-x span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;unicode-bidi:plaintext;text-align:start}.cd .cd-x b{font-weight:600;direction:ltr}.cd .cd-x small,.cd .cd-x em{font-size:12px;font-style:normal;color:var(--mu)}.cd .cd-x em{text-align:end}',
-    '.cd .cd-hd{display:flex;justify-content:space-between;align-items:center;gap:8px}.cd .cd-ls{overflow:auto;min-height:0;flex:1}.cd .cd-f{font-size:11.5px;color:var(--mu);flex:none}.cd .cd-m{padding:28px;text-align:center;background:var(--sf);border:1px solid var(--ln);border-radius:12px}.cd .cd-m button{margin-top:12px;width:auto;padding:6px 18px}',
-    '@media (min-width:1100px) and (max-height:665px){.cd .cd-t small,.cd .cd-g p{display:none}.cd .cd-t{padding:2px 14px}.cd .cd-t b{font-size:18px;grid-row:1}.cd .cd-c{padding:5px 11px}.cd .cd-h{min-height:13px;font-size:12px}.cd .cd-b{height:9px}.cd{gap:6px}}',
-    '@media (max-width:1099px){.cd .cd-g{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.cd .cd-h{flex:none;height:25px}.cd .cd-c{overflow:visible}}',
-    '@media (max-width:820px){.cd .cd-g{grid-template-columns:minmax(0,1fr)}.cd .cd-k{grid-template-columns:1fr 1fr}.cd .cd-t{display:block;padding:9px 12px}.cd .cd-t strong,.cd .cd-t small,.cd .cd-t b{display:block}.cd .cd-h{height:30px}.cd .cd-p .cd-h{height:26px}}'
+    '.cd .cd-g{flex:1;min-height:0;display:grid;grid-template-columns:2.3fr 1fr;gap:8px}.cd .cd-s{display:flex;flex-direction:column;gap:8px;min-height:0;min-width:0}',
+    '.cd .cd-c{background:var(--sf);border:1px solid var(--ln);border-radius:12px;padding:8px 12px;min-width:0;min-height:0;display:flex;flex-direction:column;overflow:auto}.cd .cd-s .cd-c{flex:none}.cd .cd-s .cd-c:first-child{flex:1}',
+    '.cd h3{margin:0;font-size:14.5px;font-weight:600}.cd p{margin:0 0 3px;font-size:12px;color:var(--mu)}',
+    '.cd .cd-hd{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:4px 12px;flex:none}.cd .cd-q{display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:12px;flex:0 1 auto;min-width:0}',
+    '.cd .cd-q button{height:24px;width:auto;margin:0;padding:0 11px;border:1px solid var(--ln);border-radius:12px;background:var(--sf);color:var(--n);font:inherit;font-size:12px;cursor:pointer}.cd .cd-q button.on{background:var(--hd);font-weight:600}',
+    '.cd .cd-q select,.cd .cd-q input{height:26px;min-height:0;width:auto;margin:0;padding:0 6px;font:inherit;font-size:12px;border-radius:8px}.cd .cd-q input{width:128px}.cd .cd-q input:out-of-range{border-color:#C0392B}.cd .cd-q label{display:flex;align-items:center;gap:5px;margin:0;font-size:12px;font-weight:400}',
+    // hotels: standing bars
+    '.cd .cd-r{flex:1;min-height:92px;display:flex;gap:4px;direction:ltr;margin:4px 0 6px}',
+    '.cd .cd-h{flex:1 1 0;min-width:0;height:auto;display:flex;flex-direction:column;align-items:center;margin:0;padding:2px 1px;border:0;border-radius:8px;background:none;color:inherit;font:inherit;font-size:12px;line-height:1.2;cursor:pointer}',
+    '.cd .cd-h:hover{background:var(--lt)}.cd .cd-h.on{background:var(--hd);font-weight:600}.cd .cd-h.off{opacity:.5}.cd .cd-h .v{order:1;flex:none}.cd .cd-h .b{order:2;flex:1;min-height:0;width:62%;max-width:34px;display:flex;align-items:flex-end;margin:2px 0 3px}.cd .cd-h .b i{display:block;width:100%;height:var(--p);background:var(--c1);border-radius:5px 5px 0 0}.cd .cd-h .m{order:3;flex:none;height:2.4em;overflow:hidden;text-align:center}',
+    // timeline
+    '.cd .cd-tb{border-top:1px solid var(--ln);padding-top:6px;flex:none}.cd .cd-tl{display:flex;height:118px;flex:none;overflow-x:auto;overflow-y:hidden;user-select:none;-webkit-user-select:none;cursor:pointer;margin-top:4px}',
+    '.cd .cd-d{flex:1 0 15px;display:flex;flex-direction:column;align-items:center;border-top:3px solid transparent;padding:2px 0 0;font-size:11px;line-height:1.25}.cd .cd-d.w{flex-grow:1.9;flex-basis:34px}.cd .cd-d u{flex:1;min-height:0;width:70%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;text-decoration:none;border-bottom:1px solid var(--ln)}.cd .cd-d u small{font-size:10px;line-height:12px;height:12px;flex:none;white-space:nowrap;letter-spacing:-.2px}.cd .cd-d u i{display:block;flex:none;width:100%;height:calc((100% - 13px)*var(--p));background:var(--c2);border-radius:3px 3px 0 0}',
+    '.cd .cd-d span{white-space:nowrap}.cd .cd-d.we span{color:var(--mu)}.cd .cd-d em{height:15px;font-style:normal;color:var(--mu);white-space:nowrap;width:0;display:flex;justify-content:center;position:relative;z-index:1;pointer-events:none}.cd .cd-d.t span,.cd .cd-d.t em{font-weight:700;color:var(--n)}.cd .cd-d:hover{background:var(--tr)}.cd .cd-d.on{background:var(--lt);border-top-color:var(--md)}.cd .cd-d.on u i{background:var(--c1)}.cd .cd-d.on.p u i{background:var(--c4)}',
+    // free days + speed
+    '.cd .cd-w{flex:1;min-height:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:auto;grid-auto-rows:minmax(32px,1fr);gap:4px;overflow:auto;padding:2px}.cd .cd-w b{font-size:11.5px;font-weight:600;text-align:center}.cd .cd-w div{border:1px solid var(--ln);border-radius:8px;padding:1px 3px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:12px;line-height:1.2}.cd .cd-w div small{font-size:11px}.cd .cd-w .past{visibility:hidden}.cd .cd-w .best{border:2px solid var(--md);font-weight:600}.cd .cd-w .dkc{color:#fff}html.dk .cd .cd-w .dkc{color:#0E1726}',
+    '.cd .cd-p{display:grid;grid-template-columns:auto minmax(0,1fr) 36px;gap:3px 10px;align-items:center;font-size:12px}.cd .cd-p s{display:block;height:9px;border-radius:4px;background:var(--tr);overflow:hidden}.cd .cd-p s i{display:block;height:100%;width:var(--p);background:var(--c1)}.cd .cd-p span:nth-child(3n){text-align:end}',
+    '.cd .cd-l{font-size:12px;margin-top:4px;flex:none}.cd .cd-l i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-inline-end:5px;border:2px solid var(--md)}',
+    '.cd .cd-f{font-size:11.5px;color:var(--mu);flex:none}.cd .cd-m{padding:28px;text-align:center;background:var(--sf);border:1px solid var(--ln);border-radius:12px}.cd .cd-m button{margin-top:12px;width:auto;padding:6px 18px}',
+    '@media (min-width:1100px) and (max-height:665px){.cd .cd-t small,.cd .cd-g p{display:none}.cd .cd-t{padding:2px 14px}.cd .cd-t b{font-size:18px;grid-row:1}.cd .cd-c{padding:5px 11px}.cd .cd-tl{height:100px}.cd .cd-w{grid-auto-rows:minmax(28px,1fr);gap:3px}.cd{gap:6px}}',
+    '@media (max-width:1099px){.cd .cd-g{grid-template-columns:minmax(0,1fr)}.cd .cd-c{overflow:visible}.cd .cd-r{min-height:190px}}',
+    '@media (max-width:820px){.cd .cd-k{grid-template-columns:minmax(0,1fr)}.cd .cd-t{padding:7px 12px}.cd .cd-r{display:block}.cd .cd-h{display:grid;grid-template-columns:104px minmax(0,1fr) 48px;gap:8px;width:100%;height:30px;padding:0 4px;text-align:left}.cd .cd-h .b{order:0;grid-area:1/2;width:100%;max-width:none;height:11px;margin:0;border-radius:4px;background:var(--tr);overflow:hidden}.cd .cd-h .b i{width:var(--p);height:100%;border-radius:4px}.cd .cd-h .m{grid-area:1/1;height:auto;white-space:nowrap;text-align:left}.cd .cd-h .v{grid-area:1/3;text-align:right}.cd .cd-tl{height:130px}.cd .cd-d{flex-basis:26px}.cd .cd-d.w{flex-basis:42px}.cd .cd-q button,.cd .cd-q select,.cd .cd-q input{height:34px}}'
   ].join('\n');
 
   function en() { return document.documentElement.lang === 'en'; }
@@ -3958,7 +3962,8 @@ var TDASH = (function () {
     if (!root || !opt || typeof opt.api !== 'function' || typeof opt.pw !== 'function') throw new Error('TDASH.mount: root, api and pw are required');
     if (!document.getElementById('cd-css')) { var st = el('style'); st.id = 'cd-css'; st.textContent = CSS; document.head.appendChild(st); }
     root.textContent = '';
-    var box = el('div', 'cd'), d = null, bank = 'ALL', view = 'H', upto = 'd0', hot = null, seq = 0, state = 'load';
+    // a / b = first / last selected column: '' (older) < 'yyyy-mm-dd' < '9' (later), so plain string comparison works
+    var box = el('div', 'cd'), d = null, bank = 'ALL', hot = null, a = '', b = '', seq = 0, state = 'load', ui = {};
     box.setAttribute('data-noi18n', ''); root.appendChild(box);
 
     function load() {
@@ -3966,147 +3971,147 @@ var TDASH = (function () {
       state = 'load'; draw();
       opt.api('teamDash', [opt.pw(), ym, ym, 'ALL']).then(function (r) {
         if (my !== seq) return;
-        if (!r || !r.ok || !r.act) { console.error('[TDASH] ' + new Date().toISOString() + ' refused: ' + (r && r.msg)); state = r && r.msg ? r.msg : 'fail'; draw(); return; }
-        d = r.act; d.at = r.at; state = 'ok'; draw();
+        if (!r || !r.ok || !r.act || !Array.isArray(r.act.dueD)) { console.error('[TDASH] ' + new Date().toISOString() + ' refused: ' + (r && r.msg)); state = r && r.msg ? r.msg : 'fail'; draw(); return; }
+        d = r.act; d.at = r.at; a = ''; b = d.today; state = 'ok'; draw();
       }).catch(function (e) {
         if (my !== seq) return;
         console.error('[TDASH] ' + new Date().toISOString() + ' teamDash: ' + (e && e.message)); state = 'fail'; draw();
       });
     }
 
-    /** one hotel line: bar pieces + number; click = this hotel only */
-    function line(h, v, cols, max, txt, tip) {
-      var r = el('button', 'cd-h' + (v.some(Boolean) ? '' : ' off') + (h === hot ? ' on' : '')); r.type = 'button'; r.title = name(h) + ': ' + tip; r.setAttribute('aria-pressed', String(h === hot));
-      r.onclick = function () { hot = hot === h ? null : h; draw(); };
-      r.appendChild(el('span', '', name(h))); r.appendChild(bar(v, cols, max)); r.appendChild(el('span', '', txt)); return r;
-    }
-    function bar(v, cols, max) {
-      var b = el('span', 'cd-b');
-      v.forEach(function (x, i) { if (!(x > 0)) return; var s = el('i'); s.style.width = x / (max || 1) * 100 + '%'; s.style.background = 'var(--' + cols[i] + ')'; b.appendChild(s); });
-      return b;
-    }
-    function legend(list) { var l = el('div', 'cd-l'); list.forEach(function (x) { var s = el('span'), i = el('i'); i.style.background = 'var(--' + x[0] + ')'; s.appendChild(i); s.appendChild(document.createTextNode(x[1])); l.appendChild(s); }); return l; }
-    function card(h, p) { var c = el('section', 'cd-c'); c.appendChild(el('h3', '', t(h))); c.appendChild(el('p', '', t(p))); return c; }
+    function first() { return addD(d.today, -BACK); }
+    function last() { var m = addD(d.today, AHEAD), x = addD(d.today, MAXA); d.dueD.forEach(function (r) { if (r[2] > m && r[2] <= x) m = r[2]; }); return m; }
+    function col(due) { return !due || due < first() ? '' : due > last() ? '9' : due; }
+    function mine(x) { return (bank === 'ALL' || x[0] === bank) && (!hot || x[1] === hot); }
+    /** [amount, cheques] of the rows that pass f */
+    function sum(f) { return d.dueD.reduce(function (s, x) { return f(x) ? [s[0] + x[3], s[1] + x[4]] : s; }, [0, 0]); }
+    function long(k) { return dayName(k) + ' ' + dmy(k); }
+    function colName(k) { return k === '' ? t('before', dmy(first())) : k === '9' ? t('after', dmy(last())) : long(k); }
+    function range() { return a === b ? colName(a) : a === '' && b === '9' ? t('k3s') : a === '' ? t('upTo', b === d.today ? t('today') + ' ' + dmy(b) : long(b)) : b === '9' ? t('since', long(a)) : long(a) + ' – ' + long(b); }
+    function pick(x, y) { a = x < y ? x : y; b = x < y ? y : x; paint(); }
+    function card(h, p) { var c = el('section', 'cd-c'); c.appendChild(el('h3', '', h)); c.appendChild(el('p', '', p)); return c; }
+    function btn(txt, on, f) { var x = el('button', on ? 'on' : '', txt); x.type = 'button'; x.title = txt; x.setAttribute('aria-pressed', String(!!on)); x.onclick = f; return x; }
+    function tile(k, sub, v) { var c = el('div', 'cd-t'); c.title = full(v[0]); c.appendChild(el('strong', '', t(k) + (hot ? ' · ' + name(hot) : ''))); c.appendChild(el('small', '', sub + ' · ' + full(v[1]) + t('n'))); c.appendChild(el('b', '', short(v[0]))); return c; }
 
-    function draw() {
+    /** everything that depends on the selected days; the controls themselves stay, so typing a date or dragging is not interrupted */
+    function paint() {
+      function inSel(x) { var k = col(x[2]); return k >= a && k <= b; }
+      var per = {}, had = document.activeElement && ui.hot.contains(document.activeElement) ? document.activeElement.getAttribute('data-h') : '';
+      ui.kpi.textContent = '';
+      ui.kpi.appendChild(tile('k1', range(), sum(function (x) { return mine(x) && inSel(x); })));
+      ui.kpi.appendChild(tile('k2', t('k2s', dmy(d.today)), sum(function (x) { return mine(x) && (!x[2] || x[2] < d.today); })));
+      ui.kpi.appendChild(tile('k3', t('k3s'), sum(mine)));
+      d.dueD.forEach(function (x) { if ((bank === 'ALL' || x[0] === bank) && inSel(x)) { var g = per[x[1]] || (per[x[1]] = [0, 0]); g[0] += x[3]; g[1] += x[4]; } });
+      var max = Math.max.apply(null, Object.keys(per).map(function (h) { return per[h][0]; }).concat(1));
+      ui.hot.textContent = '';
+      S3.all(Object.keys(d.due)).forEach(function (h) {             // HOTELS v1: every hotel, his order
+        var v = per[h] || [0, 0], r = el('button', 'cd-h' + (v[0] ? '' : ' off') + (h === hot ? ' on' : '')), br = el('span', 'b'), i = el('i');
+        r.type = 'button'; r.title = name(h) + ': ' + v[1] + t('n') + ' · ' + full(v[0]); r.setAttribute('aria-pressed', String(h === hot)); r.setAttribute('data-h', h);
+        r.onclick = function () { hot = hot === h ? null : h; draw(h); };
+        i.style.setProperty('--p', v[0] / max * 100 + '%'); br.appendChild(i);
+        r.appendChild(el('span', 'm', name(h))); r.appendChild(br); r.appendChild(el('span', 'v', v[0] ? short(v[0]) : '—')); ui.hot.appendChild(r);
+        if (h === had) r.focus({ preventScroll: true });
+      });
+      [].forEach.call(ui.tl.children, function (c) { var k = c.getAttribute('data-k'); c.classList.toggle('on', k >= a && k <= b); });
+      ui.quick.forEach(function (q) { var on = q[1] === a && q[2] === b; q[0].className = on ? 'on' : ''; q[0].setAttribute('aria-pressed', String(on)); });
+      if (document.activeElement !== ui.from) ui.from.value = a === '9' ? '' : a;
+      if (document.activeElement !== ui.to) ui.to.value = b === '9' ? '' : b;
+    }
+
+    function timeline() {
+      var w = el('div', 'cd-tl'), by = {}, keys = [''], k, start = null, F = first(), L = last();
+      d.dueD.forEach(function (x) { if (mine(x)) { var c = col(x[2]), g = by[c] || (by[c] = [0, 0]); g[0] += x[3]; g[1] += x[4]; } });
+      for (k = F; k <= L; k = addD(k, 1)) keys.push(k);
+      if (d.dueD.some(function (x) { return col(x[2]) === '9'; })) keys.push('9');
+      var max = Math.max.apply(null, keys.map(function (x) { return (by[x] || [0])[0]; }).concat(1));
+      keys.forEach(function (x) {
+        var v = by[x] || [0, 0], day = x.length > 1, wd = day ? new Date(x + 'T00:00:00Z').getUTCDay() : 0, c = el('div', 'cd-d' + (day ? '' : ' w') + (x < d.today ? ' p' : '') + (x === d.today ? ' t' : '') + (wd > 4 ? ' we' : '')), u = el('u'), i = el('i');
+        c.setAttribute('data-k', x); c.title = colName(x) + ': ' + v[1] + t('n') + ' · ' + full(v[0]);
+        i.style.setProperty('--p', v[0] ? Math.max(.03, v[0] / max) : 0); if (v[0]) u.appendChild(el('small', '', short(v[0]))); u.appendChild(i); c.appendChild(u);
+        c.appendChild(el('span', '', x === '' ? t('old') : day ? String(+x.slice(8)) : t('far')));
+        c.appendChild(el('em', '', x === d.today ? t('today') : day && (x.slice(8) === '01' || x === F) ? new Date(x + 'T00:00:00Z').toLocaleDateString(en() ? 'en-GB' : 'ar-EG', { month: 'short', timeZone: 'UTC' }) : ''));
+        w.appendChild(c);
+      });
+      function at(e) { var c = document.elementFromPoint(e.clientX, e.clientY); c = c && c.closest('.cd-d'); return c && w.contains(c) ? c.getAttribute('data-k') : null; }
+      w.addEventListener('pointerdown', function (e) {
+        if (e.pointerType === 'touch' || e.button !== 0) return;    // touch: sliding scrolls the timeline, a tap picks a day (click below)
+        var x = at(e); if (x === null) return;
+        e.preventDefault(); if (e.shiftKey) { pick(x < a ? x : a, x < a ? b : x); return; }
+        start = x; w.setPointerCapture(e.pointerId); pick(x, x);
+      });
+      w.addEventListener('pointermove', function (e) { if (start === null) return; var x = at(e); if (x !== null) pick(start, x); });
+      ['pointerup', 'pointercancel'].forEach(function (n) { w.addEventListener(n, function () { start = null; }); });
+      w.addEventListener('click', function (e) { if (e.pointerType !== 'touch') return; var x = at(e); if (x !== null) pick(x, x); });
+      return w;
+    }
+
+    /** next 5 weeks, Sunday - Thursday: where a new due date fits */
+    function freeDays() {
+      var c1 = card(t('fH') + (hot ? name(hot) : t('all')), t('fS')), fd = {}, wk0 = addD(d.today, -new Date(d.today + 'T00:00:00Z').getUTCDay()), next = bankDay(addD(d.today, 1)), cells = [], i, k, w = el('div', 'cd-w');
+      if (next >= addD(wk0, 7)) wk0 = addD(wk0, 7);
+      d.dueD.forEach(function (x) { if (x[2] && mine(x)) { k = bankDay(x[2]); var g = fd[k] || (fd[k] = [0, 0]); g[0] += x[3]; g[1] += x[4]; } });
+      for (i = 0; i < 35; i++) { k = addD(wk0, i); if (i % 7 < 5) cells.push([k, fd[k] || [0, 0], k < next]); }
+      var open = cells.filter(function (c) { return !c[2]; }), mf = Math.max.apply(null, open.map(function (c) { return c[1][0]; }).concat(1));
+      var best = open.slice().sort(function (p, q) { return p[1][0] - q[1][0] || (p[0] < q[0] ? -1 : 1); }).slice(0, 5).map(function (c) { return c[0]; });
+      t('wd').split(',').forEach(function (n) { w.appendChild(el('b', '', n)); });
+      cells.forEach(function (c) {
+        var p = c[1][0] / mf, x = el('div', (c[2] ? 'past' : '') + (!c[2] && best.indexOf(c[0]) >= 0 ? ' best' : '') + (p > .6 ? ' dkc' : ''));
+        if (c[1][0]) x.style.background = 'color-mix(in srgb, var(--c4) ' + Math.round(8 + p * 87) + '%, var(--sf))';
+        x.title = long(c[0]) + ': ' + c[1][1] + t('n') + ' · ' + full(c[1][0]);
+        x.appendChild(el('span', '', dmy(c[0]))); x.appendChild(el('small', '', c[1][0] ? short(c[1][0]) : t('free'))); w.appendChild(x);
+      });
+      c1.appendChild(w); var l = el('div', 'cd-l'); l.appendChild(el('i')); l.appendChild(document.createTextNode(t('best'))); c1.appendChild(l); return c1;
+    }
+
+    function speed() {
+      var c = card(t('sp'), t('spS') + (d.sFrom ? ' · ' + dmy(d.sFrom) + ' – ' + dmy(d.sTo) : '')), all = d.speed.reduce(function (x, y) { return x + y; }, 0), mx = Math.max.apply(null, d.speed), r = el('div', 'cd-p');
+      if (!all) { c.appendChild(el('p', '', t('noDue'))); return c; }
+      d.speed.forEach(function (n, i) { var s = el('s'), x = el('i'); s.title = full(n) + t('n'); x.style.setProperty('--p', n / mx * 100 + '%'); s.appendChild(x); r.appendChild(el('span', '', t('s' + i))); r.appendChild(s); r.appendChild(el('span', '', Math.round(n / all * 100) + '%')); });
+      c.appendChild(r); return c;
+    }
+
+    function dateBox(key, f) {
+      var l = el('label', '', t(key)), i = el('input'); i.type = 'date'; i.min = first(); i.max = last(); i.setAttribute('aria-label', t('tl') + ' ' + t(key));
+      i.onchange = function () { if (i.value && (i.value < i.min || i.value > i.max)) return; f(i.value); };   // half-typed year: wait (the box turns red)
+      i.onblur = paint; l.appendChild(i); ui[key] = i; return l;
+    }
+
+    function draw(focusHotel) {
       var keep = document.activeElement && box.contains(document.activeElement) ? document.activeElement.title : '';
       box.textContent = '';
       if (state !== 'ok') {
         var m = el('div', 'cd-m', state === 'load' ? t('loading') : state === 'fail' ? t('fail') : state);
-        if (state !== 'load') { var b = el('button', 'go', t('retry')); b.type = 'button'; b.onclick = load; m.appendChild(el('br')); m.appendChild(b); }
+        if (state !== 'load') { var rb = el('button', 'go', t('retry')); rb.type = 'button'; rb.onclick = load; m.appendChild(el('br')); m.appendChild(rb); }
         box.appendChild(m); return;
       }
-      // server before v78 sends only today's split (no dates): the date choices stay hidden
-      var dates = Array.isArray(d.dueD), lim = { d0: d.today, d1: bankDay(addD(d.today, 1)), d7: addD(d.today, 7), d30: addD(d.today, 30) }[upto], limT = upto === 'd0' ? t('d0') : dmy(lim), dm = {};
-      if (dates) d.dueD.forEach(function (x) { var g = dm[x[1]] || (dm[x[1]] = { CIB: [0, 0], AAIB: [0, 0] }); g[x[0]][x[2] && x[2] > lim ? 1 : 0] += x[3]; });   // same rule as the Excel file: due date <= chosen date
-      else dm = d.due;
-      var hs = S3.all(Object.keys(d.due).concat(Object.keys(d.age), Object.keys(d.miss)));   // HOTELS v1: every hotel, his order
-      function due(h, bk) { var x = dm[h]; if (!x) return [0, 0]; return bk === 'ALL' ? [x.CIB[0] + x.AAIB[0], x.CIB[1] + x.AAIB[1]] : x[bk]; }
-      function age(h) { return d.age[h] || [[0, 0], [0, 0], [0, 0]]; }
-      var tot = { now: 0, later: 0, open: 0, old: 0, oldN: 0, mN: 0, mA: 0 };
-      hs.forEach(function (h) {
-        var a = due(h, 'ALL'), g = age(h), x = d.miss[h] || [0, 0];
-        tot.now += a[0]; tot.later += a[1]; tot.open += g[0][0] + g[1][0] + g[2][0]; tot.oldN += g[1][0] + g[2][0]; tot.old += g[1][1] + g[2][1]; tot.mN += x[0]; tot.mA += x[1];
-      });
-      var k = el('div', 'cd-k');
-      [['k1', tot.now, t('k1s', limT)], ['k2', tot.later, t('k2s', limT)], ['k3', tot.old, t('k3s', full(tot.oldN), full(tot.open))], ['k4', tot.mA, t('k4s', full(tot.mN))]].forEach(function (x) {
-        var c = el('div', 'cd-t'); c.title = full(x[1]); c.appendChild(el('strong', '', t(x[0]))); c.appendChild(el('small', '', x[2])); c.appendChild(el('b', '', short(x[1]))); k.appendChild(c);
-      });
-      box.appendChild(k);
-      var g = el('div', 'cd-g'); box.appendChild(g);
+      var files = ['CIB', 'AAIB'].filter(function (x) { return d.asof[x]; });
+      if (!files.length) { box.appendChild(el('div', 'cd-m', t('noDue'))); return; }
+      ui = { kpi: el('div', 'cd-k'), hot: el('div', 'cd-r') }; box.appendChild(ui.kpi);
+      var g = el('div', 'cd-g'), c = el('section', 'cd-c'), hd = el('div', 'cd-hd'), tt = el('div'), q = el('div', 'cd-q'); box.appendChild(g);
 
-      // 1) waiting to be cashed
-      var c1 = card('due', 'dueS'), q = el('div', 'cd-q'), r1 = el('div', 'cd-r');
-      [['ALL', t('both')], ['CIB', 'CIB'], ['AAIB', 'AAIB']].forEach(function (x) { var b = el('button', bank === x[0] ? 'on' : '', x[1]); b.type = 'button'; b.title = x[1]; b.setAttribute('aria-pressed', String(bank === x[0])); b.onclick = function () { bank = x[0]; draw(); }; q.appendChild(b); });
-      c1.appendChild(q);
-      var files = ['CIB', 'AAIB'].filter(function (b) { return d.asof[b]; });
-      if (files.length && dates) {
-        var q2 = el('div', 'cd-q');
-        [['H', t('byH')], ['D', t('byD')], ['F', t('byF')]].forEach(function (x) { var b = el('button', view === x[0] ? 'on' : '', x[1]); b.type = 'button'; b.title = x[1]; b.setAttribute('aria-pressed', String(view === x[0])); b.onclick = function () { view = x[0]; draw(); }; q2.appendChild(b); });
-        if (view === 'H') {
-          var sl = el('select'); sl.title = t('upto'); sl.setAttribute('aria-label', t('upto'));
-          ['d0', 'd1', 'd7', 'd30'].forEach(function (v) { var o = el('option', '', t(v)); o.value = v; sl.appendChild(o); });
-          sl.value = upto; sl.onchange = function () { upto = sl.value; draw(); };
-          q2.appendChild(el('span', '', t('upto'))); q2.appendChild(sl);
-        } else {
-          var sh = el('select'); sh.title = t('hotel'); sh.setAttribute('aria-label', t('hotel'));
-          [''].concat(hs).forEach(function (h) { var o = el('option', '', h ? name(h) : t('all')); o.value = h; sh.appendChild(o); });
-          sh.value = hot || ''; sh.onchange = function () { hot = sh.value || null; draw(); }; q2.appendChild(sh);
-        }
-        c1.appendChild(q2);
-      }
-      if (!files.length) r1.appendChild(el('p', '', t('noDue')));
-      else if (dates && view === 'F') {                                     // next 5 weeks, Sunday - Thursday: where a new due date fits
-        var fd = {}, wk0 = addD(d.today, -new Date(d.today + 'T00:00:00Z').getUTCDay()), first = bankDay(addD(d.today, 1)), cells = [], i, k, w = el('div', 'cd-w');
-        if (first >= addD(wk0, 7)) wk0 = addD(wk0, 7);
-        d.dueD.forEach(function (x) { if (x[2] && (bank === 'ALL' || x[0] === bank) && (!hot || x[1] === hot)) { k = bankDay(x[2]); var g = fd[k] || (fd[k] = [0, 0]); g[0] += x[3]; g[1] += x[4]; } });
-        for (i = 0; i < 35; i++) { k = addD(wk0, i); if (i % 7 < 5) cells.push([k, fd[k] || [0, 0], k < first]); }
-        var open = cells.filter(function (c) { return !c[2]; }), mf = Math.max.apply(null, open.map(function (c) { return c[1][0]; }).concat(1));
-        var best = open.slice().sort(function (a, b) { return a[1][0] - b[1][0] || (a[0] < b[0] ? -1 : 1); }).slice(0, 5).map(function (c) { return c[0]; });
-        t('wd').split(',').forEach(function (n) { w.appendChild(el('b', '', n)); });
-        cells.forEach(function (c) {
-          var p = c[1][0] / mf, x = el('div', (c[2] ? 'past' : '') + (!c[2] && best.indexOf(c[0]) >= 0 ? ' best' : '') + (p > .6 ? ' dkc' : ''));
-          if (c[1][0]) x.style.background = 'color-mix(in srgb, var(--c4) ' + Math.round(8 + p * 87) + '%, var(--sf))';
-          x.title = dayName(c[0]) + ' ' + dmy(c[0]) + ': ' + c[1][1] + t('n') + ' · ' + full(c[1][0]);
-          x.appendChild(el('span', '', dmy(c[0]))); x.appendChild(el('small', '', c[1][0] ? short(c[1][0]) : t('free'))); w.appendChild(x);
-        });
-        c1.firstChild.textContent = t('fH') + (hot ? name(hot) : t('all')); c1.childNodes[1].textContent = t('fS'); r1.className = 'cd-r'; r1.appendChild(w);
-      } else if (dates && view === 'D') {                                     // expected bank day, all hotels or the chosen one
-        var by = {}, MAXD = 16;
-        d.dueD.forEach(function (x) {
-          if ((bank !== 'ALL' && x[0] !== bank) || (hot && x[1] !== hot)) return;
-          var k = !x[2] || bankDay(x[2]) < d.today ? '' : bankDay(x[2]), g = by[k] || (by[k] = [0, 0]); g[0] += x[3]; g[1] += x[4];
-        });
-        var ks = Object.keys(by).sort();
-        if (ks.length > MAXD) { by['9'] = ks.slice(MAXD - 1).reduce(function (s, k) { return [s[0] + by[k][0], s[1] + by[k][1]]; }, [0, 0]); ks = ks.slice(0, MAXD - 1).concat('9'); }
-        var m0 = Math.max.apply(null, ks.map(function (k) { return by[k][0]; }).concat(1));
-        if (hot) c1.firstChild.textContent = t('dueH') + name(hot);
-        c1.childNodes[1].textContent = t('wk'); r1.className = 'cd-r cd-d';
-        if (!ks.length) r1.appendChild(el('p', '', t('noD')));
-        ks.forEach(function (k) {
-          var x = el('div', 'cd-h' + (k ? '' : ' old')), lb = !k ? t('old') : k === '9' ? t('far') : dayName(k) + ' ' + dmy(k) + (k.slice(0, 4) !== d.today.slice(0, 4) ? '/' + k.slice(2, 4) : '');
-          x.title = lb + ': ' + by[k][1] + t('n') + ' · ' + full(by[k][0]); x.appendChild(el('span', '', lb)); x.appendChild(bar([by[k][0]], [k ? 'c1' : 'c4'], m0)); x.appendChild(el('span', '', short(by[k][0]))); r1.appendChild(x);
-        });
-      } else {
-        var m1 = Math.max.apply(null, hs.map(function (h) { var v = due(h, bank); return v[0] + v[1]; }));
-        hs.forEach(function (h) { var v = due(h, bank), s = v[0] + v[1]; r1.appendChild(line(h, v, ['c1', 'c2'], m1, s ? short(s) : '—', t('upTo') + limT + ' ' + full(v[0]) + ' · ' + t('later') + ' ' + full(v[1]))); });
-      }
-      c1.appendChild(r1); if (dates && view === 'F') { var lg = el('div', 'cd-l'), li = el('i'); li.style.cssText = 'border:2px solid var(--md);background:none'; lg.appendChild(el('span')); lg.firstChild.appendChild(li); lg.firstChild.appendChild(document.createTextNode(t('best'))); c1.appendChild(lg); }
-      else if (!(dates && view === 'D')) c1.appendChild(legend([['c1', t('upTo') + limT], ['c2', t('later')]])); g.appendChild(c1);
+      // 1) hotels, with the due-date timeline under them
+      tt.appendChild(el('h3', '', t('due'))); tt.appendChild(el('p', '', t('dueS'))); hd.appendChild(tt);
+      [['ALL', t('both')], ['CIB', 'CIB'], ['AAIB', 'AAIB']].forEach(function (x) { q.appendChild(btn(x[1], bank === x[0], function () { bank = x[0]; draw(); })); });
+      var sh = el('select'); sh.title = t('hotel'); sh.setAttribute('aria-label', t('hotel'));
+      [''].concat(S3.all(Object.keys(d.due))).forEach(function (h) { var o = el('option', '', h ? name(h) : t('all')); o.value = h; sh.appendChild(o); });
+      sh.value = hot || ''; sh.onchange = function () { hot = sh.value || null; draw(); }; q.appendChild(sh);
+      hd.appendChild(q); c.appendChild(hd); c.appendChild(ui.hot);
+      var tb = el('div', 'cd-tb'), h2 = el('div', 'cd-hd'), t2 = el('div'), q2 = el('div', 'cd-q');
+      t2.appendChild(el('h3', '', t('tl') + (hot ? ' · ' + name(hot) : ''))); t2.appendChild(el('p', '', t(window.matchMedia('(pointer: coarse)').matches ? 'tlT' : 'tlS'))); h2.appendChild(t2);
+      ui.quick = [['q0', '', d.today], ['q7', addD(d.today, 1), addD(d.today, 7)], ['q30', addD(d.today, 1), addD(d.today, 30)], ['qA', '', '9']].map(function (x) { var y = btn(t(x[0]), false, function () { pick(x[1], x[2]); }); q2.appendChild(y); return [y, x[1], x[2]]; });
+      q2.appendChild(dateBox('from', function (v) { a = v; if (b < a) b = a; paint(); }));
+      q2.appendChild(dateBox('to', function (v) { b = v || '9'; if (a > b) a = b; paint(); }));
+      h2.appendChild(q2); tb.appendChild(h2); ui.tl = timeline(); tb.appendChild(ui.tl); c.appendChild(tb); g.appendChild(c);
 
-      // 2) not collected yet, by age
-      var c2 = card('age', 'ageS'), r2 = el('div', 'cd-r'), m2 = Math.max.apply(null, hs.map(function (h) { return age(h).reduce(function (s, x) { return s + x[1]; }, 0); }));
-      hs.forEach(function (h) { var a = age(h), s = a[0][1] + a[1][1] + a[2][1]; r2.appendChild(line(h, a.map(function (x) { return x[1]; }), ['c0', 'c3', 'c4'], m2, s ? short(s) : '—', a.map(function (x, i) { return t('a' + i) + ': ' + x[0] + t('n') + ' ' + full(x[1]); }).join(' · '))); });
-      c2.appendChild(r2); c2.appendChild(legend([['c0', t('a0')], ['c3', t('a1')], ['c4', t('a2')]])); g.appendChild(c2);
-
-      // 3) speed + cashed but not recorded
-      var s = el('div', 'cd-s'), c3 = card('sp', 'spS'), all = d.speed.reduce(function (a, b) { return a + b; }, 0), mx = Math.max.apply(null, d.speed);
-      if (d.sFrom) c3.lastChild.textContent += ' · ' + dmy(d.sFrom) + ' – ' + dmy(d.sTo);
-      var r3 = el('div', 'cd-r cd-p');
-      if (!all) r3.appendChild(el('p', '', t('noDue')));
-      else d.speed.forEach(function (n, i) { var x = el('div', 'cd-h'); x.title = full(n) + t('n'); x.appendChild(el('span', '', t('s' + i))); x.appendChild(bar([n], ['c1'], mx)); x.appendChild(el('span', '', Math.round(n / all * 100) + '%')); r3.appendChild(x); });
-      c3.appendChild(r3); s.appendChild(c3);
-      var c4 = card('ms', 'msS'), r4 = el('div', 'cd-r'), m4 = Math.max.apply(null, hs.map(function (h) { return (d.miss[h] || [0])[0]; }));
-      hs.forEach(function (h) { var x = d.miss[h] || [0, 0]; r4.appendChild(line(h, [x[0]], ['c3'], m4, x[0] ? String(x[0]) : '—', x[0] + t('n') + ' · ' + full(x[1]))); });
-      c4.appendChild(r4); s.appendChild(c4); g.appendChild(s);
-
-      // 4) late cheques
-      var c5 = el('section', 'cd-c'), hd = el('div', 'cd-hd'), ls = el('div', 'cd-ls'); ls.tabIndex = 0;
-      hd.appendChild(el('h3', '', hot ? t('lateH') + name(hot) : t('late')));
-      if (hot) { var ab = el('button', 'cd-all', t('all')); ab.type = 'button'; ab.onclick = function () { hot = null; draw(); }; hd.appendChild(ab); }
-      c5.appendChild(hd); c5.appendChild(el('p', '', t('lateS')));
-      var list = d.late.filter(function (x) { return !hot || x[0] === hot; }).sort(function (a, b) { return b[3] - a[3]; }).slice(0, hot ? 12 : 20);
-      if (!list.length) ls.appendChild(el('p', '', t('none')));
-      list.forEach(function (x) { var w = el('div', 'cd-x'); w.appendChild(el('span', '', x[1])); w.lastChild.title = x[1]; w.appendChild(el('b', '', full(x[3]))); w.appendChild(el('small', '', name(x[0]) + ' · ' + t('chq') + x[2])); w.appendChild(el('em', '', t('days', x[4]))); ls.appendChild(w); });
-      c5.appendChild(ls); g.appendChild(c5);
-
-      var fx = Object.keys(d.fx).map(function (c) { return full(d.fx[c][1]) + ' ' + c; }).join(' + ');
-      box.appendChild(el('div', 'cd-f', [t('egp'), t('upd') + d.at, files.length ? t('asof') + files.map(function (b) { return b + ' ' + dmy(d.asof[b]); }).join(' · ') : '', fx ? t('fx') + '\u2066' + fx + '\u2069' : '', d.bad ? t('bad', d.bad) : ''].filter(Boolean).join(' · ')));
-      if (keep) [].some.call(box.querySelectorAll('button'), function (b) { if (b.title === keep) { b.focus({ preventScroll: true }); return true; } return false; });
+      // 2) free days + speed
+      var s = el('div', 'cd-s'); s.appendChild(freeDays()); s.appendChild(speed()); g.appendChild(s);
+      box.appendChild(el('div', 'cd-f', [t('egp'), t('upd') + d.at, t('asof') + files.map(function (x) { return x + ' ' + dmy(d.asof[x]); }).join(' · '), d.bad ? t('bad', d.bad) : ''].filter(Boolean).join(' · ')));
+      paint();
+      [].some.call(box.querySelectorAll('button,select'), function (x) { if (focusHotel ? x.getAttribute('data-h') === focusHotel : keep && x.title === keep) { x.focus({ preventScroll: true }); return true; } return false; });
     }
 
     if (root._cdLang) root._cdLang.disconnect();
-    root._cdLang = new MutationObserver(draw); root._cdLang.observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
+    root._cdLang = new MutationObserver(function () { draw(); }); root._cdLang.observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
     load();
     return { reload: load };
   }
