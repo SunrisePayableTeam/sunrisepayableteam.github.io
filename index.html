@@ -3899,12 +3899,15 @@ var TDASH = (function () {
     loading: ['جارٍ تحميل الشيكات...', 'Loading cheques...'],
     fail: ['تعذّر تحميل البيانات. يُرجى المحاولة مرة أخرى.', 'Could not load the data. Please try again.'],
     retry: ['إعادة المحاولة', 'Try again'],
-    k1: ['المستحق سحبه الآن', 'Due at the bank now'], k1s: ['مع الموردين، مستحق حتى اليوم', 'With suppliers, due up to today'],
-    k2: ['مستحق لاحقًا', 'Due later'], k2s: ['مع الموردين، بتاريخ بعد اليوم', 'With suppliers, dated after today'],
+    k1: ['المستحق سحبه', 'Due at the bank'], k1s: ['مع الموردين، مستحق حتى {0}', 'With suppliers, due up to {0}'],
+    k2: ['مستحق لاحقًا', 'Due later'], k2s: ['مع الموردين، بتاريخ بعد {0}', 'With suppliers, dated after {0}'],
     k3: ['لم يُسلَّم منذ أكثر من 7 أيام', 'Not collected for over 7 days'], k3s: ['{0} شيك من {1}', '{0} of {1} cheques'],
     k4: ['صُرف ولم يسجّله المحاسب', 'Cashed, not recorded'], k4s: ['{0} شيك في آخر 30 يومًا', '{0} cheques in the last 30 days'],
     due: ['المنتظر سحبه من البنك', 'Waiting to be cashed'], dueS: ['شيكات مع الموردين ولم تُصرف', 'With suppliers, not cashed yet'],
-    both: ['البنكان', 'Both banks'], now: ['مستحق حتى اليوم', 'Due up to today'], later: ['مستحق بعد ذلك', 'Due later'],
+    both: ['البنكان', 'Both banks'], byH: ['بالفندق', 'By hotel'], byD: ['بالتاريخ', 'By date'], byF: ['أيام متاحة', 'Free days'],
+    fS: ['الشيكات المسلَّمة فقط · الأفتح = مستحقات أقل', 'Collected cheques only · lighter = less due'], fH: ['أيام متاحة للاستحقاق · ', 'Free due dates · '], free: ['فاضي', 'Free'], best: ['الأقل استحقاقًا', 'Least due'], wd: ['الأحد,الاثنين,الثلاثاء,الأربعاء,الخميس', 'Sun,Mon,Tue,Wed,Thu'], hotel: ['الفندق', 'Hotel'], upto: ['حتى', 'Up to'], upTo: ['مستحق حتى ', 'Due up to '],
+    d0: ['اليوم', 'Today'], d1: ['يوم العمل القادم', 'Next bank day'], d7: ['خلال 7 أيام', 'Within 7 days'], d30: ['خلال 30 يومًا', 'Within 30 days'], old: ['فات موعده ولم يُصرف', 'Past due, not cashed'], far: ['تواريخ أبعد', 'Later dates'],
+    wk: ['استحقاق الجمعة والسبت محسوب على الأحد', 'Friday and Saturday dues are counted on Sunday'], dueH: ['المنتظر سحبه · ', 'Waiting · '], noD: ['لا توجد شيكات منتظرة.', 'No cheques waiting.'], later: ['مستحق بعد ذلك', 'Due later'],
     asof: ['ملف البنك: ', 'Bank file: '], noDue: ['لم يصل ملف موقف البنك بعد.', 'No bank situation file yet.'],
     age: ['لم يُسلَّم بعد', 'Not collected yet'], ageS: ['العمر من يوم إنشاء الشيك على بوابة التوقيعات', 'Age since the cheque was created on E-Signature'],
     a0: ['حتى 7 أيام', 'Up to 7 days'], a1: ['8 – 14', '8 – 14'], a2: ['أكثر من 14', 'Over 14'],
@@ -3930,6 +3933,8 @@ var TDASH = (function () {
     '.cd .cd-p .cd-h{grid-template-columns:112px minmax(0,1fr) 40px;cursor:default;direction:inherit;text-align:start}.cd .cd-p .cd-h:hover{background:none}.cd .cd-p .cd-h>:last-child{text-align:end}.cd .cd-p .cd-h{flex:none;height:19px}',
     '.cd .cd-l{display:flex;flex-wrap:wrap;gap:3px 14px;font-size:12px;margin-top:5px;flex:none}.cd .cd-l i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-inline-end:5px}',
     '.cd .cd-q{display:flex;gap:4px;margin-bottom:3px;flex:none}.cd .cd-q button,.cd .cd-all{height:22px;padding:0 11px;border:1px solid var(--ln);border-radius:12px;background:var(--sf);color:var(--n);font:inherit;font-size:12px;cursor:pointer}.cd .cd-q .on{background:var(--hd);font-weight:600}',
+    '.cd .cd-q{flex-wrap:wrap}.cd .cd-q+.cd-q{align-items:center;font-size:12px}.cd .cd-q select{height:24px;min-height:0;width:auto;padding:0 6px;font:inherit;font-size:12px;border-radius:8px}.cd .cd-d .cd-h{grid-template-columns:128px minmax(0,1fr) 48px;cursor:default;direction:inherit;text-align:start}.cd .cd-d .cd-h>:last-child{text-align:end}.cd .cd-d .cd-h.old{font-weight:600}',
+    '.cd .cd-w{flex:1;min-height:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:auto;grid-auto-rows:minmax(34px,1fr);gap:4px;overflow:auto;padding:2px}.cd .cd-w b{font-size:11.5px;font-weight:600;text-align:center}.cd .cd-w div{border:1px solid var(--ln);border-radius:8px;padding:2px 3px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:12.5px;line-height:1.25}.cd .cd-w div small{font-size:11px}.cd .cd-w .past{visibility:hidden}.cd .cd-w .best{border:2px solid var(--md);font-weight:600}.cd .cd-w .dkc{color:#fff}html.dk .cd .cd-w .dkc{color:#0E1726}',
     '.cd .cd-x{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;padding:4px 0;border-top:1px solid var(--ln);line-height:1.35}.cd .cd-x span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;unicode-bidi:plaintext;text-align:start}.cd .cd-x b{font-weight:600;direction:ltr}.cd .cd-x small,.cd .cd-x em{font-size:12px;font-style:normal;color:var(--mu)}.cd .cd-x em{text-align:end}',
     '.cd .cd-hd{display:flex;justify-content:space-between;align-items:center;gap:8px}.cd .cd-ls{overflow:auto;min-height:0;flex:1}.cd .cd-f{font-size:11.5px;color:var(--mu);flex:none}.cd .cd-m{padding:28px;text-align:center;background:var(--sf);border:1px solid var(--ln);border-radius:12px}.cd .cd-m button{margin-top:12px;width:auto;padding:6px 18px}',
     '@media (min-width:1100px) and (max-height:665px){.cd .cd-t small,.cd .cd-g p{display:none}.cd .cd-t{padding:2px 14px}.cd .cd-t b{font-size:18px;grid-row:1}.cd .cd-c{padding:5px 11px}.cd .cd-h{min-height:13px;font-size:12px}.cd .cd-b{height:9px}.cd{gap:6px}}',
@@ -3944,12 +3949,16 @@ var TDASH = (function () {
   function short(n) { return n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? Math.round(n / 1e3) + 'K' : full(n); }
   function dmy(s) { return /^\d{4}-\d{2}-\d{2}/.test(s) ? s.slice(8, 10) + '/' + s.slice(5, 7) : ''; }
   function name(h) { return NAMES[h] || h; }
+  function addD(s, n) { return new Date(Date.parse(s + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10); }
+  /** the day the bank can pay it: Friday / Saturday -> Sunday (public holidays are not known here) */
+  function bankDay(s) { var w = new Date(s + 'T00:00:00Z').getUTCDay(); return w === 5 ? addD(s, 2) : w === 6 ? addD(s, 1) : s; }
+  function dayName(s) { return new Date(s + 'T00:00:00Z').toLocaleDateString(en() ? 'en-GB' : 'ar-EG-u-nu-latn', { weekday: 'long', timeZone: 'UTC' }); }
 
   function mount(root, opt) {
     if (!root || !opt || typeof opt.api !== 'function' || typeof opt.pw !== 'function') throw new Error('TDASH.mount: root, api and pw are required');
     if (!document.getElementById('cd-css')) { var st = el('style'); st.id = 'cd-css'; st.textContent = CSS; document.head.appendChild(st); }
     root.textContent = '';
-    var box = el('div', 'cd'), d = null, bank = 'ALL', hot = null, seq = 0, state = 'load';
+    var box = el('div', 'cd'), d = null, bank = 'ALL', view = 'H', upto = 'd0', hot = null, seq = 0, state = 'load';
     box.setAttribute('data-noi18n', ''); root.appendChild(box);
 
     function load() {
@@ -3987,8 +3996,12 @@ var TDASH = (function () {
         if (state !== 'load') { var b = el('button', 'go', t('retry')); b.type = 'button'; b.onclick = load; m.appendChild(el('br')); m.appendChild(b); }
         box.appendChild(m); return;
       }
+      // server before v78 sends only today's split (no dates): the date choices stay hidden
+      var dates = Array.isArray(d.dueD), lim = { d0: d.today, d1: bankDay(addD(d.today, 1)), d7: addD(d.today, 7), d30: addD(d.today, 30) }[upto], limT = upto === 'd0' ? t('d0') : dmy(lim), dm = {};
+      if (dates) d.dueD.forEach(function (x) { var g = dm[x[1]] || (dm[x[1]] = { CIB: [0, 0], AAIB: [0, 0] }); g[x[0]][x[2] && x[2] > lim ? 1 : 0] += x[3]; });   // same rule as the Excel file: due date <= chosen date
+      else dm = d.due;
       var hs = S3.all(Object.keys(d.due).concat(Object.keys(d.age), Object.keys(d.miss)));   // HOTELS v1: every hotel, his order
-      function due(h, bk) { var x = d.due[h]; if (!x) return [0, 0]; return bk === 'ALL' ? [x.CIB[0] + x.AAIB[0], x.CIB[1] + x.AAIB[1]] : x[bk]; }
+      function due(h, bk) { var x = dm[h]; if (!x) return [0, 0]; return bk === 'ALL' ? [x.CIB[0] + x.AAIB[0], x.CIB[1] + x.AAIB[1]] : x[bk]; }
       function age(h) { return d.age[h] || [[0, 0], [0, 0], [0, 0]]; }
       var tot = { now: 0, later: 0, open: 0, old: 0, oldN: 0, mN: 0, mA: 0 };
       hs.forEach(function (h) {
@@ -3996,7 +4009,7 @@ var TDASH = (function () {
         tot.now += a[0]; tot.later += a[1]; tot.open += g[0][0] + g[1][0] + g[2][0]; tot.oldN += g[1][0] + g[2][0]; tot.old += g[1][1] + g[2][1]; tot.mN += x[0]; tot.mA += x[1];
       });
       var k = el('div', 'cd-k');
-      [['k1', tot.now, t('k1s')], ['k2', tot.later, t('k2s')], ['k3', tot.old, t('k3s', full(tot.oldN), full(tot.open))], ['k4', tot.mA, t('k4s', full(tot.mN))]].forEach(function (x) {
+      [['k1', tot.now, t('k1s', limT)], ['k2', tot.later, t('k2s', limT)], ['k3', tot.old, t('k3s', full(tot.oldN), full(tot.open))], ['k4', tot.mA, t('k4s', full(tot.mN))]].forEach(function (x) {
         var c = el('div', 'cd-t'); c.title = full(x[1]); c.appendChild(el('strong', '', t(x[0]))); c.appendChild(el('small', '', x[2])); c.appendChild(el('b', '', short(x[1]))); k.appendChild(c);
       });
       box.appendChild(k);
@@ -4007,12 +4020,59 @@ var TDASH = (function () {
       [['ALL', t('both')], ['CIB', 'CIB'], ['AAIB', 'AAIB']].forEach(function (x) { var b = el('button', bank === x[0] ? 'on' : '', x[1]); b.type = 'button'; b.title = x[1]; b.setAttribute('aria-pressed', String(bank === x[0])); b.onclick = function () { bank = x[0]; draw(); }; q.appendChild(b); });
       c1.appendChild(q);
       var files = ['CIB', 'AAIB'].filter(function (b) { return d.asof[b]; });
-      if (!files.length) r1.appendChild(el('p', '', t('noDue')));
-      else {
-        var m1 = Math.max.apply(null, hs.map(function (h) { var v = due(h, bank); return v[0] + v[1]; }));
-        hs.forEach(function (h) { var v = due(h, bank), s = v[0] + v[1]; r1.appendChild(line(h, v, ['c1', 'c2'], m1, s ? short(s) : '—', t('now') + ' ' + full(v[0]) + ' · ' + t('later') + ' ' + full(v[1]))); });
+      if (files.length && dates) {
+        var q2 = el('div', 'cd-q');
+        [['H', t('byH')], ['D', t('byD')], ['F', t('byF')]].forEach(function (x) { var b = el('button', view === x[0] ? 'on' : '', x[1]); b.type = 'button'; b.title = x[1]; b.setAttribute('aria-pressed', String(view === x[0])); b.onclick = function () { view = x[0]; draw(); }; q2.appendChild(b); });
+        if (view === 'H') {
+          var sl = el('select'); sl.title = t('upto'); sl.setAttribute('aria-label', t('upto'));
+          ['d0', 'd1', 'd7', 'd30'].forEach(function (v) { var o = el('option', '', t(v)); o.value = v; sl.appendChild(o); });
+          sl.value = upto; sl.onchange = function () { upto = sl.value; draw(); };
+          q2.appendChild(el('span', '', t('upto'))); q2.appendChild(sl);
+        } else {
+          var sh = el('select'); sh.title = t('hotel'); sh.setAttribute('aria-label', t('hotel'));
+          [''].concat(hs).forEach(function (h) { var o = el('option', '', h ? name(h) : t('all')); o.value = h; sh.appendChild(o); });
+          sh.value = hot || ''; sh.onchange = function () { hot = sh.value || null; draw(); }; q2.appendChild(sh);
+        }
+        c1.appendChild(q2);
       }
-      c1.appendChild(r1); c1.appendChild(legend([['c1', t('now')], ['c2', t('later')]])); g.appendChild(c1);
+      if (!files.length) r1.appendChild(el('p', '', t('noDue')));
+      else if (dates && view === 'F') {                                     // next 5 weeks, Sunday - Thursday: where a new due date fits
+        var fd = {}, wk0 = addD(d.today, -new Date(d.today + 'T00:00:00Z').getUTCDay()), first = bankDay(addD(d.today, 1)), cells = [], i, k, w = el('div', 'cd-w');
+        if (first >= addD(wk0, 7)) wk0 = addD(wk0, 7);
+        d.dueD.forEach(function (x) { if (x[2] && (bank === 'ALL' || x[0] === bank) && (!hot || x[1] === hot)) { k = bankDay(x[2]); var g = fd[k] || (fd[k] = [0, 0]); g[0] += x[3]; g[1] += x[4]; } });
+        for (i = 0; i < 35; i++) { k = addD(wk0, i); if (i % 7 < 5) cells.push([k, fd[k] || [0, 0], k < first]); }
+        var open = cells.filter(function (c) { return !c[2]; }), mf = Math.max.apply(null, open.map(function (c) { return c[1][0]; }).concat(1));
+        var best = open.slice().sort(function (a, b) { return a[1][0] - b[1][0] || (a[0] < b[0] ? -1 : 1); }).slice(0, 5).map(function (c) { return c[0]; });
+        t('wd').split(',').forEach(function (n) { w.appendChild(el('b', '', n)); });
+        cells.forEach(function (c) {
+          var p = c[1][0] / mf, x = el('div', (c[2] ? 'past' : '') + (!c[2] && best.indexOf(c[0]) >= 0 ? ' best' : '') + (p > .6 ? ' dkc' : ''));
+          if (c[1][0]) x.style.background = 'color-mix(in srgb, var(--c4) ' + Math.round(8 + p * 87) + '%, var(--sf))';
+          x.title = dayName(c[0]) + ' ' + dmy(c[0]) + ': ' + c[1][1] + t('n') + ' · ' + full(c[1][0]);
+          x.appendChild(el('span', '', dmy(c[0]))); x.appendChild(el('small', '', c[1][0] ? short(c[1][0]) : t('free'))); w.appendChild(x);
+        });
+        c1.firstChild.textContent = t('fH') + (hot ? name(hot) : t('all')); c1.childNodes[1].textContent = t('fS'); r1.className = 'cd-r'; r1.appendChild(w);
+      } else if (dates && view === 'D') {                                     // expected bank day, all hotels or the chosen one
+        var by = {}, MAXD = 16;
+        d.dueD.forEach(function (x) {
+          if ((bank !== 'ALL' && x[0] !== bank) || (hot && x[1] !== hot)) return;
+          var k = !x[2] || bankDay(x[2]) < d.today ? '' : bankDay(x[2]), g = by[k] || (by[k] = [0, 0]); g[0] += x[3]; g[1] += x[4];
+        });
+        var ks = Object.keys(by).sort();
+        if (ks.length > MAXD) { by['9'] = ks.slice(MAXD - 1).reduce(function (s, k) { return [s[0] + by[k][0], s[1] + by[k][1]]; }, [0, 0]); ks = ks.slice(0, MAXD - 1).concat('9'); }
+        var m0 = Math.max.apply(null, ks.map(function (k) { return by[k][0]; }).concat(1));
+        if (hot) c1.firstChild.textContent = t('dueH') + name(hot);
+        c1.childNodes[1].textContent = t('wk'); r1.className = 'cd-r cd-d';
+        if (!ks.length) r1.appendChild(el('p', '', t('noD')));
+        ks.forEach(function (k) {
+          var x = el('div', 'cd-h' + (k ? '' : ' old')), lb = !k ? t('old') : k === '9' ? t('far') : dayName(k) + ' ' + dmy(k) + (k.slice(0, 4) !== d.today.slice(0, 4) ? '/' + k.slice(2, 4) : '');
+          x.title = lb + ': ' + by[k][1] + t('n') + ' · ' + full(by[k][0]); x.appendChild(el('span', '', lb)); x.appendChild(bar([by[k][0]], [k ? 'c1' : 'c4'], m0)); x.appendChild(el('span', '', short(by[k][0]))); r1.appendChild(x);
+        });
+      } else {
+        var m1 = Math.max.apply(null, hs.map(function (h) { var v = due(h, bank); return v[0] + v[1]; }));
+        hs.forEach(function (h) { var v = due(h, bank), s = v[0] + v[1]; r1.appendChild(line(h, v, ['c1', 'c2'], m1, s ? short(s) : '—', t('upTo') + limT + ' ' + full(v[0]) + ' · ' + t('later') + ' ' + full(v[1]))); });
+      }
+      c1.appendChild(r1); if (dates && view === 'F') { var lg = el('div', 'cd-l'), li = el('i'); li.style.cssText = 'border:2px solid var(--md);background:none'; lg.appendChild(el('span')); lg.firstChild.appendChild(li); lg.firstChild.appendChild(document.createTextNode(t('best'))); c1.appendChild(lg); }
+      else if (!(dates && view === 'D')) c1.appendChild(legend([['c1', t('upTo') + limT], ['c2', t('later')]])); g.appendChild(c1);
 
       // 2) not collected yet, by age
       var c2 = card('age', 'ageS'), r2 = el('div', 'cd-r'), m2 = Math.max.apply(null, hs.map(function (h) { return age(h).reduce(function (s, x) { return s + x[1]; }, 0); }));
