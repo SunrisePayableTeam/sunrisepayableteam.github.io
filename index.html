@@ -1481,6 +1481,7 @@ function initPortal() {
     [/^(تحت التوقيع|جاهز للتسليم|تم التسليم|اتسلّم|تم الصرف) \(([\d,]+)\)$/, function (m) { return toEn(m[1]) + ' (' + m[2] + ')'; }],
     [/^(تحت التوقيع|جاهز للتسليم|تم التسليم|اتسلّم|تم الصرف) (\d{2}\/\d{2})$/, function (m) { return toEn(m[1]) + ' ' + m[2]; }],
     [/^([\d,]+) جاهز للتسليم$/, function (m) { return m[1] + ' ready for collection'; }],
+    [/^([\d,]+) جاهز$/, function (m) { return m[1] + ' ready'; }],
     [/^منها ([\d,]+) جاهز للتسليم$/, function (m) { return m[1] + ' ready for collection'; }],
     [/^بالإضافة إلى (.+)$/, function (m) { return 'Plus ' + m[1]; }],
     [/^بالجنيه · ([\d,]+) شيك$/, function (m) { return 'In EGP · ' + m[1] + ' cheques'; }],
@@ -2923,6 +2924,12 @@ var TCHQ = (function () {
   function money(n) { return n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
   /** {EGP: 10, USD: 5} -> ['10.00 EGP', '5.00 USD'], EGP first; currencies are never added together */
   function curList(o) { return Object.keys(o).sort(function (a, b) { return a === 'EGP' ? -1 : b === 'EGP' ? 1 : a < b ? -1 : 1; }).map(function (c) { return money(o[c]) + ' ' + c; }); }
+  /** {EGP: 59532485, USD: 562922} -> '59.5M · 563K USD' (the full amounts are in the tooltip) */
+  function shortCur(o) {
+    return Object.keys(o).sort(function (a, b) { return a === 'EGP' ? -1 : b === 'EGP' ? 1 : o[b] - o[a]; }).map(function (c) {
+      var n = o[c]; return (n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? Math.round(n / 1e3) + 'K' : num(Math.round(n))) + (c === 'EGP' ? '' : ' ' + c);
+    }).join(' · ');
+  }
   function addCur(o, r) { o[r[5]] = (o[r[5]] || 0) + r[4]; }
   function sums(p, o) { curList(o).forEach(function (t) { p.appendChild(el('small', 'tc-amt', t)); }); }
   function hName(i) { var h = d.hotels[i]; return SHORT[h[0]] || h[1]; }
@@ -3015,6 +3022,7 @@ var TCHQ = (function () {
     ST.forEach(function (s, i) {
       var b = btn('tc-card s' + i + (on === i ? ' on' : '') + (st[i] ? '' : ' none'), undefined, function () { go(on === i ? -1 : i); });
       b.setAttribute('aria-pressed', String(on === i));
+      if (st[i]) b.title = curList(stC[i]).join('\n');
       b.appendChild(el('b', '', s)); b.appendChild(el('i', '', num(st[i]))); if (st[i]) sums(b, stC[i]); else b.appendChild(el('small', '', '0.00 EGP')); sc.appendChild(b);
     });
     p.appendChild(sc);
@@ -3035,7 +3043,7 @@ var TCHQ = (function () {
     ST.forEach(function (s, i) { lg.appendChild(el('span', 's' + i, s)); }); hd.appendChild(lg); body.appendChild(hd);
     var g = el('div', 'tc-cards');
     var a = btn('tc-card all', undefined, function () { pick(-1, cF); });
-    a.appendChild(el('b', '', 'جميع الفنادق')); var at = el('span', 'tc-tot'); at.appendChild(el('i', '', num(all))); sums(at, tot); a.appendChild(at); g.appendChild(a);
+    a.appendChild(el('b', '', 'جميع الفنادق')); var at = el('span', 'tc-tot'); at.appendChild(el('i', '', num(all))); sums(at, tot); a.appendChild(at); a.appendChild(el('span', 'tc-sh', shortCur(tot))); a.title = curList(tot).join('\n'); g.appendChild(a);
     d.hotels.forEach(function (h, i) {
       var b = btn('tc-card' + (cnt[i][0] ? '' : ' none'), undefined, function () { pick(i, cF); });
       b.setAttribute('data-h', h[0]);
@@ -3044,14 +3052,15 @@ var TCHQ = (function () {
       sums(b, cnt[i][2]);
       var sg = el('span', 's3-sg'); cnt[i][3].forEach(function (v, k) { if (v) { var x = el('u', 's' + k); x.style.flexGrow = v; sg.appendChild(x); } });
       b.appendChild(sg);
-      b.title = hName(i) + ': ' + cnt[i][3].map(function (v, k) { return ST[k] + ' ' + num(v); }).join(' · ');
+      if (cnt[i][0]) b.appendChild(el('span', 'tc-sh', shortCur(cnt[i][2]))); if (cnt[i][1]) b.appendChild(el('span', 'tc-rd', num(cnt[i][1]) + ' جاهز'));
+      b.title = hName(i) + ': ' + cnt[i][3].map(function (v, k) { return ST[k] + ' ' + num(v); }).join(' · ') + (cnt[i][0] ? '\n' + curList(cnt[i][2]).join('\n') : '');
       g.appendChild(b);
     });
     body.appendChild(g);
     foot(body);
   }
   function foot(p) {
-    p.appendChild(el('div', 'tc-hint', 'آخر تحديث: ' + d.at + (d.bad ? ' · ' + num(d.bad) + ' سطر بياناته ناقصة وغير محسوب' : ''))).style.marginTop = '12px';
+    p.appendChild(el('div', 'tc-hint' + (d.bad ? ' bad' : ''), 'آخر تحديث: ' + d.at + (d.bad ? ' · ' + num(d.bad) + ' سطر بياناته ناقصة وغير محسوب' : ''))).style.marginTop = '12px';
   }
 
   // ---- 2) one hotel / all hotels ----
@@ -3275,7 +3284,7 @@ var TCHQ = (function () {
 
     var hint = supLink.parentNode;
     // ---- cheques: hotel cards -> list + chart (TEAM CHEQUES v1) ----
-    var cWrap = mk('div', { id: 'thChq', style: 'display:none' }), cTop = mk('div', { 'class': 'th-top' }), cHost = mk('div');
+    var cWrap = mk('div', { id: 'thChq', style: 'display:none' }), cTop = mk('div', { 'class': 'th-top' }), cHost = mk('div', { id: 'thChqList' });
     cTop.appendChild(mk('b', {}, 'تتبع الشيكات'));
     var bHome3 = mk('button', { type: 'button', 'class': 'linkbtn' }, 'الرئيسية');
     cTop.appendChild(bHome3); cWrap.appendChild(cTop); cWrap.appendChild(cHost);
@@ -3678,7 +3687,6 @@ var TCHQ = (function () {
   html body #thHome .th-card{padding:9px 14px;min-height:0;gap:1px;border-radius:10px}
   html body #thHome .th-card b{font-size:14px}
   html body #thHome .th-card span{font-size:12px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
-  html body #thHome #tdWrap{margin-top:10px !important}
 
   html body .td-root .td-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 20px;padding:10px 16px;border-radius:12px}
   html body .td-root .td-top>small{display:none}
@@ -3887,63 +3895,80 @@ var TCHQ = (function () {
 </style>
 <!-- TEAM DASHBOARD v1 (2026-12-17): لوحة الشيكات تحت كروت صفحة الفريق -->
 <script>
-/* ---------- TEAM CHARTS v3 (26-12-2026): المنتظر سحبه + تايم لاين الاستحقاق + أيام متاحة + سرعة الصرف (قرار محمد) ----------
+/* ---------- TEAM CHARTS v5 (27-12-2026): تحت كروت الفنادق في شاشة تتبع الشيكات، وتايم لاين بشكل إكسيل (قرار محمد) ----------
+ * الاختيار = من a إلى b بتاريخ الاستحقاق، وكل الكروت بتغيّره: الأرقام فوق، أيام النتيجة، الأيام المقترحة، سطور التأخير.
+ * الأيام المقترحة: أقرب 10 أيام عمل المستحق فيها أقل من نصف الحد اليومي (تلقائي = متوسط الأيام اللي عليها استحقاق، أو رقم مكتوب بيتحفظ في المتصفح).
  * TDASH.mount(container, {api, pw}) زي ما كانت. البيانات = r.act من teamDash (dashActBuild_ في Dashboard.gs): dueD = [بنك، فندق، استحقاق، مبلغ، عدد].
- * التايم لاين: ضغطة = يوم، سحب بالماوس = كذا يوم، أو من / إلى. نفس تاريخ الاستحقاق اللي في ملف البنك (من غير ترحيل الجمعة والسبت).
+ * التايم لاين: نفس تاريخ الاستحقاق اللي في ملف البنك (من غير ترحيل). النتيجة والمقترح: الجمعة والسبت على الأحد، فضغطة الأحد = الجمعة + السبت + الأحد.
  * اتشال في v3: لم يُسلَّم بعد، صُرف ولم يسجّله المحاسب، محتاج متابعة.
  * الكلام بلغتين هنا (data-noi18n)، وكل نص بـ textContent. الألوان من متغيرات SKIN v3 + --c1..--c4. */
 var TDASH = (function () {
   'use strict';
   var NAMES = { GBH: 'Garden', MPH: 'Mamlouk', CBH: 'Crystal', HOH: 'Holidays', RMH: 'Makadi', TRH: 'Tucana', SHH: 'Meraki', AJH: 'Aqua Joy',
     GSH: 'Alma Bay', ARH: 'Anjum', CPH: 'Alora', DRH: 'Solara', RVH: 'Serano', LJH: 'Azalea', CAH: 'Cardina', CBS: 'Juman', MBH: 'Makadi Boutique' };
-  var BACK = 7, AHEAD = 30, MAXA = 45;                          // timeline: days before today, days after today (up to MAXA if there are dues)
+  var AHEAD = 60, MAXT = 730;                                   // timeline: from the oldest due date to 60 days ahead or the last due date (never more than 2 years each way)
+  var HOLS = ['01-07', '01-25', '04-25', '05-01', '06-30', '07-23', '10-06'];   // fixed-date bank holidays: never suggested. Eids and moved holidays are not known here
+  var SUG = 10;                                                 // how many suggested days
   var T = {
     loading: ['جارٍ تحميل الشيكات...', 'Loading cheques...'],
     fail: ['تعذّر تحميل البيانات. يُرجى المحاولة مرة أخرى.', 'Could not load the data. Please try again.'],
     retry: ['إعادة المحاولة', 'Try again'],
-    k1: ['المستحق في الفترة المحددة', 'Due in the selected period'],
+    k1: ['المستحق حتى اليوم', 'Due up to today'], k1s: ['استحقاق حتى {0}', 'Due up to {0}'],
     k2: ['فات موعده ولم يُصرف', 'Past due, not cashed'], k2s: ['استحقاق قبل {0}', 'Due before {0}'],
     k3: ['إجمالي المنتظر سحبه', 'Total waiting to be cashed'], k3s: ['كل التواريخ', 'All dates'],
     due: ['المنتظر سحبه من البنك', 'Waiting to be cashed'], dueS: ['شيكات مع الموردين ولم تُصرف · المستحق على كل فندق في الفترة المحددة', 'With suppliers, not cashed yet · due per hotel in the selected period'],
     both: ['البنكان', 'Both banks'], hotel: ['الفندق', 'Hotel'], all: ['كل الفنادق', 'All hotels'],
-    tl: ['تاريخ الاستحقاق', 'Due date'], tlS: ['اضغط على يوم، أو اسحب بالماوس على عدة أيام', 'Click a day, or drag across several days'], tlT: ['اضغط على يوم، أو حدد من / إلى لعدة أيام', 'Tap a day, or use From / To for several days'],
-    q0: ['حتى اليوم', 'Up to today'], q7: ['الـ 7 أيام القادمة', 'Next 7 days'], q30: ['الـ 30 يومًا القادمة', 'Next 30 days'], qA: ['الكل', 'All'],
-    from: ['من', 'From'], to: ['إلى', 'To'], old: ['أقدم', 'Older'], far: ['أبعد', 'Later'], today: ['اليوم', 'Today'], upTo: ['حتى {0}', 'Up to {0}'], since: ['من {0} وما بعده', 'From {0} onwards'],
-    before: ['قبل {0}', 'Before {0}'], after: ['بعد {0}', 'After {0}'],
-    fH: ['أيام متاحة للاستحقاق · ', 'Free due dates · '], fS: ['الشيكات المسلَّمة فقط · استحقاق الجمعة والسبت محسوب على الأحد', 'Collected cheques only · Friday and Saturday counted on Sunday'], free: ['فاضي', 'Free'], best: ['الأقل استحقاقًا', 'Least due'], wd: ['الأحد,الاثنين,الثلاثاء,الأربعاء,الخميس', 'Sun,Mon,Tue,Wed,Thu'],
+    tl: ['تاريخ الاستحقاق', 'Due date'], clr: ['إلغاء الفلتر (كل التواريخ)', 'Clear filter (all dates)'], lev: ['مستوى التايم لاين', 'Timeline level'], lv: ['أيام,شهور,أرباع,سنوات', 'DAYS,MONTHS,QUARTERS,YEARS'], prv: ['السابق', 'Back'], nxt: ['التالي', 'Forward'],
+    q7: ['الـ 7 أيام القادمة', 'Next 7 days'], q30: ['الـ 30 يومًا القادمة', 'Next 30 days'],
+    today: ['اليوم', 'Today'], upTo: ['حتى {0}', 'Up to {0}'], since: ['من {0} وما بعده', 'From {0} onwards'],
+    before: ['قبل {0}', 'Before {0}'],
+    fH: ['المستحق في الأيام القادمة', 'Due in the coming days'], fS: ['اضغط على يوم لعرض المستحق فيه على كل فندق · الجمعة والسبت على الأحد', 'Click a day to see each hotel · Friday and Saturday counted on Sunday'], free: ['فاضي', 'Free'],
+    gH: ['أيام مقترحة لاستحقاقات جديدة', 'Suggested new due dates'], gS: ['أقرب أيام لم تصل لنصف الحد · المسلَّمة فقط', 'Nearest days under half the limit · collected only'], lim: ['الحد اليومي', 'Daily limit'], limT: ['المقترح تلقائيًا: متوسط الأيام التي عليها استحقاق. اكتب رقمًا لتغييره، أو امسحه للرجوع للتلقائي.', 'Automatic: average of the days that have dues. Type an amount to change it, or clear it to go back.'],
+    gN: ['لا توجد أيام أقل من نصف الحد اليومي في الأسابيع الخمسة القادمة.', 'No day is under half the daily limit in the next five weeks.'], g0: ['لا توجد شيكات مستحقة قادمة: كل الأيام متاحة. اكتب الحد اليومي لعرض الرسم.', 'No coming dues: every day is free. Type a daily limit to draw the chart.'], gD: ['المستحق حاليًا', 'Due now'], gR: ['متاح حتى الحد', 'Room up to the limit'], wd: ['الأحد,الاثنين,الثلاثاء,الأربعاء,الخميس', 'Sun,Mon,Tue,Wed,Thu'],
     noDue: ['لم يصل ملف موقف البنك بعد.', 'No bank situation file yet.'], asof: ['ملف البنك: ', 'Bank file: '],
-    sp: ['المورد يصرف بعد كام يوم', 'Days until cashed'], spS: ['من تاريخ الاستحقاق حتى الصرف · كل الفنادق', 'From due date to bank date · all hotels'],
+    sp: ['المورد يصرف بعد كام يوم', 'Days until cashed'], spS: ['نسبة ما صُرف سابقًا · والمبلغ = لم يُصرف حتى الآن بنفس مدة التأخير', 'Share cashed in the past · amount = still not cashed, same delay'],
     s0: ['في يومه أو قبله', 'On or before due'], s1: ['1 – 3 أيام', '1 – 3 days'], s2: ['4 – 7 أيام', '4 – 7 days'], s3: ['8 – 14 يومًا', '8 – 14 days'], s4: ['أكثر من 14', 'Over 14 days'],
     upd: ['آخر تحديث: ', 'Updated: '], bad: ['{0} سطر بياناته ناقصة وغير محسوب', '{0} rows with missing data, not counted'], egp: ['المبالغ بالجنيه', 'Amounts in EGP'], n: [' شيك', ' cheques']
   };
   var CSS = [
-    '.cd{--c1:#4A82C4;--c2:#BFD9F5;--c4:#2F67A8;--tr:#F0F5FC;--sf:#fff;color:var(--n);font-size:13px;line-height:1.4;display:flex;flex-direction:column;gap:8px;flex:1;min-height:0}',
-    'html.dk .cd{--c1:#6FA3DC;--c2:#35557D;--c4:#A9CDF5;--tr:#101B2D;--sf:#172338}',
+    '.cd{--c1:#4A82C4;--c2:#BFD9F5;--c4:#2F67A8;--tr:#F0F5FC;--sf:#fff;--ts:#DEE4EC;--tv:#B4BFCE;color:var(--n);font-size:13px;line-height:1.4;display:flex;flex-direction:column;gap:8px;flex:1;min-height:0}',
+    'html.dk .cd{--c1:#6FA3DC;--c2:#35557D;--c4:#A9CDF5;--tr:#101B2D;--sf:#172338;--ts:#22324A;--tv:#48607F}',
     '.cd *{box-sizing:border-box}.cd .cd-k{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;flex:none}',
-    '.cd .cd-t{background:var(--sf);border:1px solid var(--ln);border-radius:12px;padding:5px 14px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}.cd .cd-t:first-child{background:var(--lt);border:2px solid var(--md)}',
+    '.cd .cd-t{background:var(--sf);border:1px solid var(--ln);border-radius:12px;padding:5px 14px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}.cd button.cd-t{width:100%;height:auto;margin:0;color:inherit;font:inherit;font-weight:400;line-height:1.4;text-align:start;cursor:pointer}.cd button.cd-t:hover{border-color:var(--md)}.cd .cd-t.on{background:var(--lt);border-color:var(--md);box-shadow:inset 0 0 0 1px var(--md)}',
     '.cd .cd-t strong{font-size:13.5px;font-weight:600}.cd .cd-t small{font-size:12px;color:var(--mu);grid-column:1}.cd .cd-t b{grid-column:2;grid-row:1/3;font-size:21px;font-weight:600;direction:ltr}',
     '.cd .cd-g{flex:1;min-height:0;display:grid;grid-template-columns:2.3fr 1fr;gap:8px}.cd .cd-s{display:flex;flex-direction:column;gap:8px;min-height:0;min-width:0}',
-    '.cd .cd-c{background:var(--sf);border:1px solid var(--ln);border-radius:12px;padding:8px 12px;min-width:0;min-height:0;display:flex;flex-direction:column;overflow:auto}.cd .cd-s .cd-c{flex:none}.cd .cd-s .cd-c:first-child{flex:1}',
+    '.cd .cd-c{background:var(--sf);border:1px solid var(--ln);border-radius:12px;padding:8px 12px;min-width:0;min-height:0;display:flex;flex-direction:column;overflow:auto}.cd .cd-s .cd-c{flex:none}.cd .cd-s .cd-c:first-child{flex:1.25 1 auto}.cd .cd-s .cd-c.g{flex:1 1 auto}.cd .g .cd-hd{flex-wrap:nowrap}.cd h3 bdi{color:var(--c4)}',
     '.cd h3{margin:0;font-size:14.5px;font-weight:600}.cd p{margin:0 0 3px;font-size:12px;color:var(--mu)}',
     '.cd .cd-hd{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:4px 12px;flex:none}.cd .cd-q{display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:12px;flex:0 1 auto;min-width:0}',
     '.cd .cd-q button{height:24px;width:auto;margin:0;padding:0 11px;border:1px solid var(--ln);border-radius:12px;background:var(--sf);color:var(--n);font:inherit;font-size:12px;cursor:pointer}.cd .cd-q button.on{background:var(--hd);font-weight:600}',
-    '.cd .cd-q select,.cd .cd-q input{height:26px;min-height:0;width:auto;margin:0;padding:0 6px;font:inherit;font-size:12px;border-radius:8px}.cd .cd-q input{width:128px}.cd .cd-q input:out-of-range{border-color:#C0392B}.cd .cd-q label{display:flex;align-items:center;gap:5px;margin:0;font-size:12px;font-weight:400}',
+    '.cd .cd-q select{height:26px;min-height:0;width:auto;margin:0;padding:0 6px;font:inherit;font-size:12px;border-radius:8px}',
     // hotels: standing bars
     '.cd .cd-r{flex:1;min-height:92px;display:flex;gap:4px;direction:ltr;margin:4px 0 6px}',
     '.cd .cd-h{flex:1 1 0;min-width:0;height:auto;display:flex;flex-direction:column;align-items:center;margin:0;padding:2px 1px;border:0;border-radius:8px;background:none;color:inherit;font:inherit;font-size:12px;line-height:1.2;cursor:pointer}',
     '.cd .cd-h:hover{background:var(--lt)}.cd .cd-h.on{background:var(--hd);font-weight:600}.cd .cd-h.off{opacity:.5}.cd .cd-h .v{order:1;flex:none}.cd .cd-h .b{order:2;flex:1;min-height:0;width:62%;max-width:34px;display:flex;align-items:flex-end;margin:2px 0 3px}.cd .cd-h .b i{display:block;width:100%;height:var(--p);background:var(--c1);border-radius:5px 5px 0 0}.cd .cd-h .m{order:3;flex:none;height:2.4em;overflow:hidden;text-align:center}',
-    // timeline
-    '.cd .cd-tb{border-top:1px solid var(--ln);padding-top:6px;flex:none}.cd .cd-tl{display:flex;height:118px;flex:none;overflow-x:auto;overflow-y:hidden;user-select:none;-webkit-user-select:none;cursor:pointer;margin-top:4px}',
-    '.cd .cd-d{flex:1 0 15px;display:flex;flex-direction:column;align-items:center;border-top:3px solid transparent;padding:2px 0 0;font-size:11px;line-height:1.25}.cd .cd-d.w{flex-grow:1.9;flex-basis:34px}.cd .cd-d u{flex:1;min-height:0;width:70%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;text-decoration:none;border-bottom:1px solid var(--ln)}.cd .cd-d u small{font-size:10px;line-height:12px;height:12px;flex:none;white-space:nowrap;letter-spacing:-.2px}.cd .cd-d u i{display:block;flex:none;width:100%;height:calc((100% - 13px)*var(--p));background:var(--c2);border-radius:3px 3px 0 0}',
-    '.cd .cd-d span{white-space:nowrap}.cd .cd-d.we span{color:var(--mu)}.cd .cd-d em{height:15px;font-style:normal;color:var(--mu);white-space:nowrap;width:0;display:flex;justify-content:center;position:relative;z-index:1;pointer-events:none}.cd .cd-d.t span,.cd .cd-d.t em{font-weight:700;color:var(--n)}.cd .cd-d:hover{background:var(--tr)}.cd .cd-d.on{background:var(--lt);border-top-color:var(--md)}.cd .cd-d.on u i{background:var(--c1)}.cd .cd-d.on.p u i{background:var(--c4)}',
+    // timeline: same look and behaviour as the Excel timeline slicer (time always runs left to right)
+    '.cd .cd-tb{border-top:1px solid var(--ln);padding-top:5px;flex:none}.cd .cd-tb .cd-hd{align-items:center}.cd .cd-tb .cd-hd>b{font-size:12.5px;font-weight:600;color:var(--c4)}.cd .cd-q .cd-x{padding:0 5px;border-color:transparent;background:none;line-height:0}.cd .cd-q .cd-x svg{width:16px;height:16px;fill:none;stroke:var(--mu);stroke-width:1.5}.cd .cd-q .cd-x path+path{stroke:#C0392B;stroke-width:2}.cd .cd-q .cd-x[disabled]{opacity:.35;cursor:default}',
+    '.cd .cd-tw{display:flex;align-items:flex-end;gap:3px;direction:ltr;margin-top:2px}.cd .cd-tw>button{flex:none;width:16px;height:14px;margin:0;padding:0;border:1px solid var(--ln);border-radius:3px;background:var(--sf);color:var(--mu);font-size:8px;line-height:1;cursor:pointer}',
+    '.cd .cd-tl{flex:1;min-width:0;display:flex;overflow-x:scroll;overflow-y:hidden;user-select:none;-webkit-user-select:none;cursor:pointer}.cd .cd-tl::-webkit-scrollbar{height:14px}.cd .cd-tl::-webkit-scrollbar-track{background:var(--tr);border-radius:3px}.cd .cd-tl::-webkit-scrollbar-thumb{background:var(--c2);border:4px solid var(--tr);border-radius:7px}',
+    '.cd .cd-d{flex:1 0 var(--w);width:var(--w);font-size:11px;line-height:15px;color:var(--mu)}.cd .cd-d span{display:block;height:15px;white-space:nowrap}.cd .cd-gp{flex:var(--n1) 0 auto;display:flex;flex-direction:column;align-items:flex-start}.cd .cd-gp em{position:sticky;left:2px;height:15px;padding-inline-end:8px;font-style:normal;font-size:11px;line-height:15px;font-weight:600;white-space:nowrap}.cd .cd-gp div:not(.cd-d){display:flex;width:100%}.cd .cd-d span{text-align:center}.cd .cd-d.t span{font-weight:700;color:var(--c4)}',
+    '.cd .cd-d u{display:block;position:relative;height:20px;margin:1px 1px 3px 0;background:var(--ts);text-decoration:none}.cd .cd-d.v u{background:var(--tv)}.cd .cd-d:hover u{filter:brightness(.93)}.cd .cd-d.on u{background:linear-gradient(var(--c1),var(--c4));margin-inline-end:0;border-right:1px solid var(--c1)}html.dk .cd .cd-d.on u{background:var(--c1)}',
+    '.cd .cd-d u s{position:absolute;top:-2px;bottom:-2px;width:7px;background:var(--sf);border:1px solid var(--c4);border-radius:2px;cursor:ew-resize;touch-action:none;z-index:1}.cd .cd-d u s.l{left:-2px}.cd .cd-d u s.r{right:-2px}',
     // free days + speed
-    '.cd .cd-w{flex:1;min-height:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:auto;grid-auto-rows:minmax(32px,1fr);gap:4px;overflow:auto;padding:2px}.cd .cd-w b{font-size:11.5px;font-weight:600;text-align:center}.cd .cd-w div{border:1px solid var(--ln);border-radius:8px;padding:1px 3px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:12px;line-height:1.2}.cd .cd-w div small{font-size:11px}.cd .cd-w .past{visibility:hidden}.cd .cd-w .best{border:2px solid var(--md);font-weight:600}.cd .cd-w .dkc{color:#fff}html.dk .cd .cd-w .dkc{color:#0E1726}',
-    '.cd .cd-p{display:grid;grid-template-columns:auto minmax(0,1fr) 36px;gap:3px 10px;align-items:center;font-size:12px}.cd .cd-p s{display:block;height:9px;border-radius:4px;background:var(--tr);overflow:hidden}.cd .cd-p s i{display:block;height:100%;width:var(--p);background:var(--c1)}.cd .cd-p span:nth-child(3n){text-align:end}',
-    '.cd .cd-l{font-size:12px;margin-top:4px;flex:none}.cd .cd-l i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-inline-end:5px;border:2px solid var(--md)}',
+    '.cd .cd-w{flex:1;min-height:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:auto;grid-auto-rows:minmax(32px,1fr);gap:4px;overflow:auto;padding:2px}.cd .cd-w b{font-size:11.5px;font-weight:600;text-align:center}.cd .cd-w button{width:auto;height:auto;margin:0;background:var(--sf);color:inherit;font:inherit;cursor:pointer;border:1px solid var(--ln);border-radius:8px;padding:1px 3px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:12px;line-height:1.2}.cd .cd-w button small{font-size:11px}.cd .cd-w button:hover{border-color:var(--md)}.cd .cd-w .past{visibility:hidden}.cd .cd-w .on{border-color:var(--sf);box-shadow:0 0 0 2px var(--c4);font-weight:600}.cd .cd-w .dkc{color:#fff}html.dk .cd .cd-w .dkc{color:#0E1726}',
+    // suggested days: solid = due now, light = room up to the limit
+    '.cd .cd-gb{flex:1;min-height:74px;display:flex;gap:4px;margin-top:3px}.cd .cd-gb button{flex:1 1 0;min-width:0;height:auto;margin:0;padding:1px 0;border:0;border-radius:7px;background:none;color:inherit;font:inherit;font-size:11.5px;line-height:1.25;display:flex;flex-direction:column;align-items:center;direction:ltr;cursor:pointer}.cd .cd-gb button:hover{background:var(--lt)}.cd .cd-gb button.on{background:var(--hd);font-weight:600}',
+    '.cd .cd-gb u{flex:1;min-height:0;width:62%;max-width:34px;display:flex;align-items:flex-end;margin:2px 0;background:var(--tr);border:1px dashed var(--md);border-radius:5px;overflow:hidden;text-decoration:none}.cd .cd-gb u i{display:block;width:100%;height:var(--p);background:var(--c1)}.cd .cd-gb small{font-size:10.5px;color:var(--mu);white-space:nowrap}',
+    '.cd .cd-lm{display:flex;align-items:center;gap:5px;margin:0;font-size:12px;font-weight:400;white-space:nowrap}.cd .cd-lm input{width:92px;height:24px;min-height:0;margin:0;padding:0 7px;font:inherit;font-size:12px;border-radius:8px;direction:ltr;text-align:right}.cd .cd-lm input.bad{border-color:#C0392B}',
+    '.cd .cd-l{display:flex;gap:14px;font-size:11.5px;flex:none}.cd .cd-l i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-inline-end:5px;background:var(--c1)}.cd .cd-l i.r{background:var(--tr);border:1px dashed var(--md)}',
+    '.cd .cd-p{display:flex;flex-direction:column;gap:1px;font-size:12px}.cd .cd-p button{display:grid;grid-template-columns:98px minmax(0,1fr) 34px 44px;gap:8px;align-items:center;width:100%;height:auto;margin:0;padding:1px 4px;border:0;border-radius:6px;background:none;color:inherit;font:inherit;line-height:1.4;text-align:start;cursor:pointer}.cd .cd-p button:hover{background:var(--lt)}.cd .cd-p button.on{background:var(--hd);font-weight:600}.cd .cd-p b{font-weight:600;text-align:end}.cd .cd-p s{display:block;height:9px;border-radius:4px;background:var(--tr);overflow:hidden}.cd .cd-p s i{display:block;height:100%;width:var(--p);background:var(--c1)}.cd .cd-p span:nth-child(3){text-align:end}',
     '.cd .cd-f{font-size:11.5px;color:var(--mu);flex:none}.cd .cd-m{padding:28px;text-align:center;background:var(--sf);border:1px solid var(--ln);border-radius:12px}.cd .cd-m button{margin-top:12px;width:auto;padding:6px 18px}',
-    '@media (min-width:1100px) and (max-height:665px){.cd .cd-t small,.cd .cd-g p{display:none}.cd .cd-t{padding:2px 14px}.cd .cd-t b{font-size:18px;grid-row:1}.cd .cd-c{padding:5px 11px}.cd .cd-tl{height:100px}.cd .cd-w{grid-auto-rows:minmax(28px,1fr);gap:3px}.cd{gap:6px}}',
-    '@media (max-width:1099px){.cd .cd-g{grid-template-columns:minmax(0,1fr)}.cd .cd-c{overflow:visible}.cd .cd-r{min-height:190px}}',
-    '@media (max-width:820px){.cd .cd-k{grid-template-columns:minmax(0,1fr)}.cd .cd-t{padding:7px 12px}.cd .cd-r{display:block}.cd .cd-h{display:grid;grid-template-columns:104px minmax(0,1fr) 48px;gap:8px;width:100%;height:30px;padding:0 4px;text-align:left}.cd .cd-h .b{order:0;grid-area:1/2;width:100%;max-width:none;height:11px;margin:0;border-radius:4px;background:var(--tr);overflow:hidden}.cd .cd-h .b i{width:var(--p);height:100%;border-radius:4px}.cd .cd-h .m{grid-area:1/1;height:auto;white-space:nowrap;text-align:left}.cd .cd-h .v{grid-area:1/3;text-align:right}.cd .cd-tl{height:130px}.cd .cd-d{flex-basis:26px}.cd .cd-d.w{flex-basis:42px}.cd .cd-q button,.cd .cd-q select,.cd .cd-q input{height:34px}}'
+    '@media (min-width:1100px){.cd .cd-g{grid-template-columns:1.12fr 1fr}.cd .cd-s{display:grid;grid-template-columns:1.4fr 1fr;grid-template-rows:auto minmax(0,1fr)}.cd .cd-s .cd-c.g{grid-column:1/-1;grid-row:2}.cd .cd-t{display:flex;gap:10px;padding:3px 14px}.cd .cd-t small{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cd .cd-t strong{white-space:nowrap}.cd .cd-t b{font-size:18px}',
+    '.cd .cd-p{flex:1;justify-content:space-evenly}.cd .cd-p button{grid-template-columns:84px minmax(0,1fr) 32px 40px;gap:6px}.cd .cd-s .cd-c:not(.g) p{display:none}.cd .cd-r{min-height:80px}.cd button:focus-visible{outline-offset:-2px !important}}',
+    '@media (min-width:1100px) and (max-width:1500px){.cd .cd-g>.cd-c .cd-hd select[title]:not(.lv){display:none}.cd .cd-r{gap:1px}.cd .cd-h .m{font-size:10px;letter-spacing:-.2px}.cd .cd-w button{gap:3px !important;font-size:10.5px !important;letter-spacing:-.2px}.cd .cd-w button small{font-size:10px}}',
+    '@media (min-width:1100px) and (max-height:850px){.cd .cd-w{grid-auto-rows:minmax(22px,1fr);gap:3px}.cd .cd-w button{flex-direction:row;gap:7px}.cd,.cd .cd-g,.cd .cd-s{gap:6px}.cd .cd-c{padding:5px 11px}}',
+    '@media (min-width:1100px) and (max-height:665px){.cd .cd-g p,.cd .cd-f{display:none}.cd .cd-w{grid-auto-rows:minmax(17px,1fr);gap:2px}.cd .cd-w button{padding:0 2px;font-size:11px;line-height:1}.cd .cd-w b{line-height:14px}.cd .cd-gb{min-height:40px}.cd .cd-gb small{display:none}.cd .cd-p{font-size:11.5px}.cd .cd-p button{padding:0 4px;line-height:1.25}.cd,.cd .cd-g,.cd .cd-s{gap:4px}.cd .cd-c{padding:3px 10px}.cd .cd-h .m{height:1.2em}.cd h3{font-size:13.5px}.cd .cd-t{padding:1px 14px}}',
+    '@media (max-width:1099px){.cd .cd-g{grid-template-columns:minmax(0,1fr)}.cd .cd-c{overflow:visible}.cd .cd-r{min-height:190px}.cd .cd-s .cd-c:first-child,.cd .cd-s .cd-c.g{flex:none}.cd .cd-gb{height:140px;flex:none}}',
+    '@media (max-width:820px){.cd .cd-gb{gap:1px}.cd .cd-gb button{font-size:10px}.cd .cd-gb small{font-size:9px}.cd .cd-k{grid-template-columns:minmax(0,1fr)}.cd .cd-t{padding:7px 12px}.cd .cd-r{display:block}.cd .cd-h{display:grid;grid-template-columns:104px minmax(0,1fr) 48px;gap:8px;width:100%;height:30px;padding:0 4px;text-align:left}.cd .cd-h .b{order:0;grid-area:1/2;width:100%;max-width:none;height:11px;margin:0;border-radius:4px;background:var(--tr);overflow:hidden}.cd .cd-h .b i{width:var(--p);height:100%;border-radius:4px}.cd .cd-h .m{grid-area:1/1;height:auto;white-space:nowrap;text-align:left}.cd .cd-h .v{grid-area:1/3;text-align:right}.cd .cd-q button,.cd .cd-q select{height:34px}.cd .cd-d u{height:30px}.cd .cd-d u s{width:14px}.cd .cd-tw>button{display:none}.cd .cd-t small{display:block}}'
   ].join('\n');
 
   function en() { return document.documentElement.lang === 'en'; }
@@ -3962,8 +3987,8 @@ var TDASH = (function () {
     if (!root || !opt || typeof opt.api !== 'function' || typeof opt.pw !== 'function') throw new Error('TDASH.mount: root, api and pw are required');
     if (!document.getElementById('cd-css')) { var st = el('style'); st.id = 'cd-css'; st.textContent = CSS; document.head.appendChild(st); }
     root.textContent = '';
-    // a / b = first / last selected column: '' (older) < 'yyyy-mm-dd' < '9' (later), so plain string comparison works
-    var box = el('div', 'cd'), d = null, bank = 'ALL', hot = null, a = '', b = '', seq = 0, state = 'load', ui = {};
+    // a / b = first / last selected due date: '' (open start, also cheques without a date) < 'yyyy-mm-dd' < '9' (open end), so plain string comparison works
+    var box = el('div', 'cd'), d = null, bank = 'ALL', hot = null, a = '', b = '', seq = 0, state = 'load', ui = {}, lev = 0, left = null;   // lev = timeline level (0 days .. 3 years), left = its scroll position
     box.setAttribute('data-noi18n', ''); root.appendChild(box);
 
     function load() {
@@ -3979,28 +4004,26 @@ var TDASH = (function () {
       });
     }
 
-    function first() { return addD(d.today, -BACK); }
-    function last() { var m = addD(d.today, AHEAD), x = addD(d.today, MAXA); d.dueD.forEach(function (r) { if (r[2] > m && r[2] <= x) m = r[2]; }); return m; }
-    function col(due) { return !due || due < first() ? '' : due > last() ? '9' : due; }
     function mine(x) { return (bank === 'ALL' || x[0] === bank) && (!hot || x[1] === hot); }
     /** [amount, cheques] of the rows that pass f */
     function sum(f) { return d.dueD.reduce(function (s, x) { return f(x) ? [s[0] + x[3], s[1] + x[4]] : s; }, [0, 0]); }
     function long(k) { return dayName(k) + ' ' + dmy(k); }
-    function colName(k) { return k === '' ? t('before', dmy(first())) : k === '9' ? t('after', dmy(last())) : long(k); }
-    function range() { return a === b ? colName(a) : a === '' && b === '9' ? t('k3s') : a === '' ? t('upTo', b === d.today ? t('today') + ' ' + dmy(b) : long(b)) : b === '9' ? t('since', long(a)) : long(a) + ' – ' + long(b); }
+    function calDay(k) { return new Date(k + 'T00:00:00Z').getUTCDay() === 0 ? [addD(k, -2), k] : [k, k]; }                  // Sunday carries Friday + Saturday
+    function range() { return a === b ? long(a) : a === '' && b === '9' ? t('k3s') : a === '' ? (b === addD(d.today, -1) ? t('before', dmy(d.today)) : t('upTo', b === d.today ? t('today') + ' ' + dmy(b) : long(b))) : b === '9' ? t('since', long(a)) : tlName() || long(a) + ' – ' + long(b); }
     function pick(x, y) { a = x < y ? x : y; b = x < y ? y : x; paint(); }
+    /** a card / day / row that selects x..y; pressing it again goes back to "up to today" */
+    function picker(e, x, y) { e.type = 'button'; e.onclick = function () { if (a === x && b === y) pick('', d.today); else pick(x, y); }; ui.sel.push([e, x, y]); return e; }
     function card(h, p) { var c = el('section', 'cd-c'); c.appendChild(el('h3', '', h)); c.appendChild(el('p', '', p)); return c; }
     function btn(txt, on, f) { var x = el('button', on ? 'on' : '', txt); x.type = 'button'; x.title = txt; x.setAttribute('aria-pressed', String(!!on)); x.onclick = f; return x; }
-    function tile(k, sub, v) { var c = el('div', 'cd-t'); c.title = full(v[0]); c.appendChild(el('strong', '', t(k) + (hot ? ' · ' + name(hot) : ''))); c.appendChild(el('small', '', sub + ' · ' + full(v[1]) + t('n'))); c.appendChild(el('b', '', short(v[0]))); return c; }
+    function tile(k, sub, v, x, y) { var c = picker(el('button', 'cd-t'), x, y); c.title = full(v[0]); c.appendChild(el('strong', '', t(k) + (hot ? ' · ' + name(hot) : ''))); c.appendChild(el('small', '', sub + ' · ' + full(v[1]) + t('n'))); c.appendChild(el('b', '', short(v[0]))); return c; }
 
     /** everything that depends on the selected days; the controls themselves stay, so typing a date or dragging is not interrupted */
     function paint() {
-      function inSel(x) { var k = col(x[2]); return k >= a && k <= b; }
-      var per = {}, had = document.activeElement && ui.hot.contains(document.activeElement) ? document.activeElement.getAttribute('data-h') : '';
-      ui.kpi.textContent = '';
-      ui.kpi.appendChild(tile('k1', range(), sum(function (x) { return mine(x) && inSel(x); })));
-      ui.kpi.appendChild(tile('k2', t('k2s', dmy(d.today)), sum(function (x) { return mine(x) && (!x[2] || x[2] < d.today); })));
-      ui.kpi.appendChild(tile('k3', t('k3s'), sum(mine)));
+      function inSel(x) { return x[2] >= a && x[2] <= b; }
+      var per = {}, tot = sum(function (x) { return mine(x) && inSel(x); }), had = document.activeElement && ui.hot.contains(document.activeElement) ? document.activeElement.getAttribute('data-h') : '';
+      ui.head.textContent = [range(), short(tot[0]), full(tot[1]) + t('n')].map(function (x) { return '⁨' + x + '⁩'; }).join(' · '); ui.head.title = full(tot[0]);
+      ui.name.textContent = range(); ui.clr.disabled = a === '' && b === '9';
+      ui.sel.forEach(function (q) { var on = q[1] === a && q[2] === b; q[0].classList.toggle('on', on); q[0].setAttribute('aria-pressed', String(on)); });
       d.dueD.forEach(function (x) { if ((bank === 'ALL' || x[0] === bank) && inSel(x)) { var g = per[x[1]] || (per[x[1]] = [0, 0]); g[0] += x[3]; g[1] += x[4]; } });
       var max = Math.max.apply(null, Object.keys(per).map(function (h) { return per[h][0]; }).concat(1));
       ui.hot.textContent = '';
@@ -4012,68 +4035,154 @@ var TDASH = (function () {
         r.appendChild(el('span', 'm', name(h))); r.appendChild(br); r.appendChild(el('span', 'v', v[0] ? short(v[0]) : '—')); ui.hot.appendChild(r);
         if (h === had) r.focus({ preventScroll: true });
       });
-      [].forEach.call(ui.tl.children, function (c) { var k = c.getAttribute('data-k'); c.classList.toggle('on', k >= a && k <= b); });
-      ui.quick.forEach(function (q) { var on = q[1] === a && q[2] === b; q[0].className = on ? 'on' : ''; q[0].setAttribute('aria-pressed', String(on)); });
-      if (document.activeElement !== ui.from) ui.from.value = a === '9' ? '' : a;
-      if (document.activeElement !== ui.to) ui.to.value = b === '9' ? '' : b;
+      ui.tl.paint();
     }
 
+    /** the period of day k at a timeline level: [first day, last day, name, heading] */
+    function part(k, lv) {
+      var y = +k.slice(0, 4), m = +k.slice(5, 7) - 1, x, n;
+      function mon(i, w) { return new Date(Date.UTC(y, i, 1)).toLocaleDateString(en() ? 'en-GB' : 'ar-EG', { month: w, timeZone: 'UTC' }).toUpperCase(); }
+      function edge(p, q) { return [new Date(Date.UTC(y, p, 1)).toISOString().slice(0, 10), new Date(Date.UTC(y, q, 0)).toISOString().slice(0, 10)]; }
+      if (lv === 0) return [k, k, String(+k.slice(8)), mon(m, 'long') + ' ' + y];
+      if (lv === 1) { x = edge(m, m + 1); n = mon(m, en() ? 'short' : 'long'); }
+      else if (lv === 2) { m = Math.floor(m / 3); x = edge(m * 3, m * 3 + 3); n = 'Q' + (m + 1); }
+      else { x = edge(0, 12); n = String(y); }
+      return [x[0], x[1], n, lv === 3 ? '' : String(y)];
+    }
+    /** 'يونيو – أغسطس 2026' when the selection is whole months / quarters / years, else '' */
+    function tlName() {
+      if (!lev || a === '' || b === '9') return '';
+      var p = part(a, lev), q = part(b, lev);
+      if (p[0] !== a || q[1] !== b) return '';
+      return p[0] === q[0] ? (p[2] + ' ' + p[3]).trim() : p[2] + (p[3] === q[3] ? '' : ' ' + p[3]) + ' – ' + (q[2] + ' ' + q[3]).trim();
+    }
+
+    /** Excel timeline: click = one period, drag or Shift + click = several, the two handles stretch the selection */
     function timeline() {
-      var w = el('div', 'cd-tl'), by = {}, keys = [''], k, start = null, F = first(), L = last();
-      d.dueD.forEach(function (x) { if (mine(x)) { var c = col(x[2]), g = by[c] || (by[c] = [0, 0]); g[0] += x[3]; g[1] += x[4]; } });
-      for (k = F; k <= L; k = addD(k, 1)) keys.push(k);
-      if (d.dueD.some(function (x) { return col(x[2]) === '9'; })) keys.push('9');
-      var max = Math.max.apply(null, keys.map(function (x) { return (by[x] || [0])[0]; }).concat(1));
-      keys.forEach(function (x) {
-        var v = by[x] || [0, 0], day = x.length > 1, wd = day ? new Date(x + 'T00:00:00Z').getUTCDay() : 0, c = el('div', 'cd-d' + (day ? '' : ' w') + (x < d.today ? ' p' : '') + (x === d.today ? ' t' : '') + (wd > 4 ? ' we' : '')), u = el('u'), i = el('i');
-        c.setAttribute('data-k', x); c.title = colName(x) + ': ' + v[1] + t('n') + ' · ' + full(v[0]);
-        i.style.setProperty('--p', v[0] ? Math.max(.03, v[0] / max) : 0); if (v[0]) u.appendChild(el('small', '', short(v[0]))); u.appendChild(i); c.appendChild(u);
-        c.appendChild(el('span', '', x === '' ? t('old') : day ? String(+x.slice(8)) : t('far')));
-        c.appendChild(el('em', '', x === d.today ? t('today') : day && (x.slice(8) === '01' || x === F) ? new Date(x + 'T00:00:00Z').toLocaleDateString(en() ? 'en-GB' : 'ar-EG', { month: 'short', timeZone: 'UTC' }) : ''));
-        w.appendChild(c);
+      var wr = el('div', 'cd-tw'), w = el('div', 'cd-tl'), lo = addD(d.today, -30), hi = addD(d.today, AHEAD), min = addD(d.today, -MAXT), max = addD(d.today, MAXT), P = [], C = [], gp, by = {}, k, p, mode = '', from = null;
+      d.dueD.forEach(function (x) { if (x[2] && x[2] < lo) lo = x[2]; if (x[2] > hi) hi = x[2]; });
+      if (lo < min) lo = min; if (hi > max) hi = max;
+      if (lev) { lo = part(lo, 3)[0]; hi = part(hi, 3)[1]; }                 // months / quarters: whole years, like Excel
+      for (k = lo; k <= hi; k = addD(p[1], 1)) { p = part(k, lev); P.push(p); }
+      d.dueD.forEach(function (x) { if (x[2] && mine(x)) { var q = part(x[2], lev)[0], g = by[q] || (by[q] = [0, 0]); g[0] += x[3]; g[1] += x[4]; } });
+      w.style.setProperty('--w', [25, 58, 72, 90][lev] + 'px');
+      P.forEach(function (x, i) {
+        var v = by[x[0]] || [0, 0], c = el('div', 'cd-d' + (v[0] ? ' v' : '') + (x[0] <= d.today && x[1] >= d.today ? ' t' : ''));
+        c.setAttribute('data-i', i); c.title = (lev ? (x[2] + ' ' + x[3]).trim() : long(x[0])) + ': ' + v[1] + t('n') + ' · ' + full(v[0]);
+        c.appendChild(el('span', '', x[2])); c.appendChild(el('u')); C.push(c);
+        if (!i || P[i - 1][3] !== x[3]) { gp = el('div', 'cd-gp'); gp.appendChild(el('em', '', x[3])); gp.appendChild(el('div')); w.appendChild(gp); }   // heading stays in view while its days scroll
+        gp.lastChild.appendChild(c); gp.style.setProperty('--n1', gp.lastChild.children.length);
       });
-      function at(e) { var c = document.elementFromPoint(e.clientX, e.clientY); c = c && c.closest('.cd-d'); return c && w.contains(c) ? c.getAttribute('data-k') : null; }
+      function at(e) {                                                       // the period under the pointer; past an edge = the first / last one
+        var c = C, l = 0, h = c.length - 1, m;
+        while (l < h) { m = (l + h + 1) >> 1; if (c[m].getBoundingClientRect().left <= e.clientX) l = m; else h = m - 1; }
+        return l;
+      }
+      function sel() { var on = P.map(function (x, i) { return x[1] >= a && x[0] <= b ? i : -1; }).filter(function (i) { return i >= 0; }); return on.length ? [on[0], on[on.length - 1]] : null; }
+      function set(i, j) { pick(P[Math.min(i, j)][0], P[Math.max(i, j)][1]); }
       w.addEventListener('pointerdown', function (e) {
-        if (e.pointerType === 'touch' || e.button !== 0) return;    // touch: sliding scrolls the timeline, a tap picks a day (click below)
-        var x = at(e); if (x === null) return;
-        e.preventDefault(); if (e.shiftKey) { pick(x < a ? x : a, x < a ? b : x); return; }
-        start = x; w.setPointerCapture(e.pointerId); pick(x, x);
+        var g = e.target.tagName === 'S', s = sel(), r = w.getBoundingClientRect();
+        if (e.button !== 0 || e.clientY > r.top + w.clientHeight || (e.pointerType === 'touch' && !g)) return;   // scrollbar; touch: sliding scrolls, a tap picks (click below), the handles drag
+        e.preventDefault(); w.setPointerCapture(e.pointerId); mode = 'drag';
+        if (g) { from = e.target.className === 'l' ? s[1] : s[0]; return; }
+        if (e.shiftKey && s) { from = at(e) < s[0] ? s[1] : s[0]; set(from, at(e)); return; }
+        from = at(e); set(from, from);
       });
-      w.addEventListener('pointermove', function (e) { if (start === null) return; var x = at(e); if (x !== null) pick(start, x); });
-      ['pointerup', 'pointercancel'].forEach(function (n) { w.addEventListener(n, function () { start = null; }); });
-      w.addEventListener('click', function (e) { if (e.pointerType !== 'touch') return; var x = at(e); if (x !== null) pick(x, x); });
-      return w;
+      w.addEventListener('pointermove', function (e) {
+        if (!mode) return;
+        var r = w.getBoundingClientRect(); if (e.clientX > r.right - 12) w.scrollLeft += 25; else if (e.clientX < r.left + 12) w.scrollLeft -= 25;
+        set(from, at(e));
+      });
+      ['pointerup', 'pointercancel'].forEach(function (n) { w.addEventListener(n, function () { mode = ''; }); });
+      w.addEventListener('click', function (e) { if (e.pointerType === 'touch' && e.target.tagName !== 'S') { var i = at(e); set(i, i); } });
+      w.addEventListener('scroll', function () { left = w.scrollLeft; });
+      function arrow(n) { var x = el('button', '', n < 0 ? '◀' : '▶'); x.type = 'button'; x.title = t(n < 0 ? 'prv' : 'nxt'); x.setAttribute('aria-label', x.title); x.onclick = function () { w.scrollBy({ left: n * w.clientWidth * .6, behavior: 'smooth' }); }; return x; }
+      wr.appendChild(arrow(-1)); wr.appendChild(w); wr.appendChild(arrow(1));
+      wr.paint = function () {
+        var s = sel();
+        w.querySelectorAll('s').forEach(function (x) { if (!mode) x.remove(); });
+        C.forEach(function (c, i) { c.classList.toggle('on', !!s && i >= s[0] && i <= s[1]); });
+        if (mode || !s) { if (mode && s) grips(s); return; }
+        grips(s);
+        var c = C[s[1]], f = C[s[0]], x0 = w.scrollLeft, x1 = x0 + w.clientWidth;      // picked from another card: bring it into view
+        if (f.offsetLeft - w.offsetLeft > x1 - 20 || c.offsetLeft - w.offsetLeft + c.offsetWidth < x0 + 20) w.scrollLeft = f.offsetLeft - w.offsetLeft - w.clientWidth / 3;
+      };
+      function grips(s) {
+        ['l', 'r'].forEach(function (z, i) { var u = C[s[i]].querySelector('u'), g = w.querySelector('s.' + z) || el('s', z); if (g.parentNode !== u) u.appendChild(g); });
+      }
+      wr.start = function () { var c = w.querySelector('.t'); w.scrollLeft = left !== null ? left : c ? c.offsetLeft - w.offsetLeft - w.clientWidth / 3 : 0; };
+      return wr;
     }
 
-    /** next 5 weeks, Sunday - Thursday: where a new due date fits */
-    function freeDays() {
-      var c1 = card(t('fH') + (hot ? name(hot) : t('all')), t('fS')), fd = {}, wk0 = addD(d.today, -new Date(d.today + 'T00:00:00Z').getUTCDay()), next = bankDay(addD(d.today, 1)), cells = [], i, k, w = el('div', 'cd-w');
+    /** next 5 weeks, Sunday - Thursday: [day, [amount, cheques], already passed] */
+    function weeks() {
+      var fd = {}, wk0 = addD(d.today, -new Date(d.today + 'T00:00:00Z').getUTCDay()), next = bankDay(addD(d.today, 1)), cells = [], i, k;
       if (next >= addD(wk0, 7)) wk0 = addD(wk0, 7);
       d.dueD.forEach(function (x) { if (x[2] && mine(x)) { k = bankDay(x[2]); var g = fd[k] || (fd[k] = [0, 0]); g[0] += x[3]; g[1] += x[4]; } });
       for (i = 0; i < 35; i++) { k = addD(wk0, i); if (i % 7 < 5) cells.push([k, fd[k] || [0, 0], k < next]); }
-      var open = cells.filter(function (c) { return !c[2]; }), mf = Math.max.apply(null, open.map(function (c) { return c[1][0]; }).concat(1));
-      var best = open.slice().sort(function (p, q) { return p[1][0] - q[1][0] || (p[0] < q[0] ? -1 : 1); }).slice(0, 5).map(function (c) { return c[0]; });
+      return cells;
+    }
+    function dayBtn(c, cls) { var s = calDay(c[0]), x = picker(el('button', cls), s[0], s[1]); x.title = long(c[0]) + ': ' + c[1][1] + t('n') + ' · ' + full(c[1][0]); return x; }
+
+    function calendar(cells) {
+      var c1 = card(t('fH') + (hot ? ' · ' + name(hot) : ''), t('fS')), w = el('div', 'cd-w'), mf = Math.max.apply(null, cells.map(function (c) { return c[2] ? 0 : c[1][0]; }).concat(1));
       t('wd').split(',').forEach(function (n) { w.appendChild(el('b', '', n)); });
       cells.forEach(function (c) {
-        var p = c[1][0] / mf, x = el('div', (c[2] ? 'past' : '') + (!c[2] && best.indexOf(c[0]) >= 0 ? ' best' : '') + (p > .6 ? ' dkc' : ''));
+        if (c[2]) { w.appendChild(el('span', 'past')); return; }
+        var p = c[1][0] / mf, x = dayBtn(c, p > .6 ? 'dkc' : '');
         if (c[1][0]) x.style.background = 'color-mix(in srgb, var(--c4) ' + Math.round(8 + p * 87) + '%, var(--sf))';
-        x.title = long(c[0]) + ': ' + c[1][1] + t('n') + ' · ' + full(c[1][0]);
         x.appendChild(el('span', '', dmy(c[0]))); x.appendChild(el('small', '', c[1][0] ? short(c[1][0]) : t('free'))); w.appendChild(x);
       });
-      c1.appendChild(w); var l = el('div', 'cd-l'); l.appendChild(el('i')); l.appendChild(document.createTextNode(t('best'))); c1.appendChild(l); return c1;
+      c1.appendChild(w); return c1;
+    }
+
+    /** the daily limit: a typed amount (kept in this browser, per hotel and bank), or the average of the days that have dues */
+    function limKey() { return 'sxDueLimit:' + (hot || 'ALL') + ':' + bank; }
+    function limSaved() { try { var n = Number(localStorage.getItem(limKey())); return n > 0 && n <= 1e10 ? n : 0; } catch (e) { console.warn('[TDASH] daily limit not read: ' + e.message); return 0; } }
+    function limSave(n) { try { if (n) localStorage.setItem(limKey(), String(n)); else localStorage.removeItem(limKey()); } catch (e) { console.warn('[TDASH] daily limit not saved: ' + e.message); } }
+    function limAuto(open) {
+      var v = open.filter(function (c) { return c[1][0] > 0; }), m = v.reduce(function (x, c) { return x + c[1][0]; }, 0) / (v.length || 1), st = m >= 1e6 ? 1e5 : 1e4;
+      return Math.ceil(m / st) * st;
+    }
+
+    /** separate chart: the nearest working days that are at least half empty */
+    function suggested(cells) {
+      var c = card('', ''), hd = el('div', 'cd-hd'), tt = el('div'), l = el('label', 'cd-lm', t('lim')), i = el('input');
+      var open = cells.filter(function (x) { return !x[2] && HOLS.indexOf(x[0].slice(5)) < 0; }), lim = limSaved() || limAuto(open);
+      c.className += ' g'; c.textContent = '';
+      tt.appendChild(el('h3', '', t('gH') + (hot ? ' · ' + name(hot) : ''))); tt.appendChild(el('p', '', t('gS'))); hd.appendChild(tt);
+      i.type = 'text'; i.inputMode = 'numeric'; i.maxLength = 15; i.autocomplete = 'off'; i.value = lim ? full(lim) : ''; l.title = i.title = t('limT');
+      i.onchange = function () {
+        var v = i.value.replace(/[,\s]/g, ''), n = Number(v);
+        if (v && !(/^\d+(\.\d+)?$/.test(v) && n > 0 && n <= 1e10)) { i.className = 'bad'; i.setAttribute('aria-invalid', 'true'); return; }   // not an amount: red box, nothing changes
+        limSave(v ? n : 0); draw();
+      };
+      l.appendChild(i); hd.appendChild(l); c.appendChild(hd);
+      var days = open.filter(function (x) { return x[1][0] < lim / 2; }).slice(0, SUG);
+      if (!days.length) { c.appendChild(el('p', '', t(lim ? 'gN' : 'g0'))); return c; }
+      var w = el('div', 'cd-gb'), k = el('div', 'cd-l');
+      days.forEach(function (x) {
+        var b1 = dayBtn(x, ''), u = el('u'), f = el('i'), room = lim - x[1][0];
+        b1.title += ' · ' + t('gR') + ': ' + full(room);
+        f.style.setProperty('--p', x[1][0] / lim * 100 + '%'); u.appendChild(f);
+        b1.appendChild(el('span', '', '+' + short(room))); b1.appendChild(u); b1.appendChild(el('span', '', dmy(x[0]))); b1.appendChild(el('small', '', x[1][1] ? full(x[1][1]) + t('n') : t('free'))); w.appendChild(b1);
+      });
+      c.appendChild(w);
+      [['', 'gD'], ['r', 'gR']].forEach(function (x) { var y = el('span'); y.appendChild(el('i', x[0])); y.appendChild(document.createTextNode(t(x[1]))); k.appendChild(y); }); c.appendChild(k);
+      return c;
     }
 
     function speed() {
-      var c = card(t('sp'), t('spS') + (d.sFrom ? ' · ' + dmy(d.sFrom) + ' – ' + dmy(d.sTo) : '')), all = d.speed.reduce(function (x, y) { return x + y; }, 0), mx = Math.max.apply(null, d.speed), r = el('div', 'cd-p');
+      var c = card(t('sp'), t('spS')), all = d.speed.reduce(function (x, y) { return x + y; }, 0), mx = Math.max.apply(null, d.speed), r = el('div', 'cd-p');
       if (!all) { c.appendChild(el('p', '', t('noDue'))); return c; }
-      d.speed.forEach(function (n, i) { var s = el('s'), x = el('i'); s.title = full(n) + t('n'); x.style.setProperty('--p', n / mx * 100 + '%'); s.appendChild(x); r.appendChild(el('span', '', t('s' + i))); r.appendChild(s); r.appendChild(el('span', '', Math.round(n / all * 100) + '%')); });
+      var late = [[0, 0], [-3, -1], [-7, -4], [-14, -8], [null, -15]];                       // days from today, same buckets as the server
+      d.speed.forEach(function (n, i) {
+        var x0 = late[i][0] === null ? '' : addD(d.today, late[i][0]), y0 = addD(d.today, late[i][1]), v = sum(function (x) { return mine(x) && x[2] >= x0 && x[2] <= y0; });
+        var b1 = picker(el('button'), x0, y0), s = el('s'), x = el('i'); b1.title = t('s' + i) + ': ' + full(n) + t('n') + ' (' + dmy(d.sFrom) + ' – ' + dmy(d.sTo) + ') · ' + full(v[0]);
+        x.style.setProperty('--p', n / mx * 100 + '%'); s.appendChild(x);
+        b1.appendChild(el('span', '', t('s' + i))); b1.appendChild(s); b1.appendChild(el('span', '', Math.round(n / all * 100) + '%')); b1.appendChild(el('b', '', v[0] ? short(v[0]) : '—')); r.appendChild(b1);
+      });
       c.appendChild(r); return c;
-    }
-
-    function dateBox(key, f) {
-      var l = el('label', '', t(key)), i = el('input'); i.type = 'date'; i.min = first(); i.max = last(); i.setAttribute('aria-label', t('tl') + ' ' + t(key));
-      i.onchange = function () { if (i.value && (i.value < i.min || i.value > i.max)) return; f(i.value); };   // half-typed year: wait (the box turns red)
-      i.onblur = paint; l.appendChild(i); ui[key] = i; return l;
     }
 
     function draw(focusHotel) {
@@ -4086,27 +4195,34 @@ var TDASH = (function () {
       }
       var files = ['CIB', 'AAIB'].filter(function (x) { return d.asof[x]; });
       if (!files.length) { box.appendChild(el('div', 'cd-m', t('noDue'))); return; }
-      ui = { kpi: el('div', 'cd-k'), hot: el('div', 'cd-r') }; box.appendChild(ui.kpi);
+      ui = { kpi: el('div', 'cd-k'), hot: el('div', 'cd-r'), head: el('bdi'), sel: [] }; box.appendChild(ui.kpi);
+      var yest = addD(d.today, -1);
+      ui.kpi.appendChild(tile('k1', t('k1s', dmy(d.today)), sum(function (x) { return mine(x) && x[2] <= d.today; }), '', d.today));
+      ui.kpi.appendChild(tile('k2', t('k2s', dmy(d.today)), sum(function (x) { return mine(x) && x[2] <= yest; }), '', yest));
+      ui.kpi.appendChild(tile('k3', t('k3s'), sum(mine), '', '9'));
       var g = el('div', 'cd-g'), c = el('section', 'cd-c'), hd = el('div', 'cd-hd'), tt = el('div'), q = el('div', 'cd-q'); box.appendChild(g);
 
       // 1) hotels, with the due-date timeline under them
-      tt.appendChild(el('h3', '', t('due'))); tt.appendChild(el('p', '', t('dueS'))); hd.appendChild(tt);
+      var h1 = el('h3', '', t('due') + (hot ? ' · ' + name(hot) : '') + ' · '); h1.appendChild(ui.head); tt.appendChild(h1); tt.appendChild(el('p', '', t('dueS'))); hd.appendChild(tt);
       [['ALL', t('both')], ['CIB', 'CIB'], ['AAIB', 'AAIB']].forEach(function (x) { q.appendChild(btn(x[1], bank === x[0], function () { bank = x[0]; draw(); })); });
       var sh = el('select'); sh.title = t('hotel'); sh.setAttribute('aria-label', t('hotel'));
       [''].concat(S3.all(Object.keys(d.due))).forEach(function (h) { var o = el('option', '', h ? name(h) : t('all')); o.value = h; sh.appendChild(o); });
       sh.value = hot || ''; sh.onchange = function () { hot = sh.value || null; draw(); }; q.appendChild(sh);
       hd.appendChild(q); c.appendChild(hd); c.appendChild(ui.hot);
       var tb = el('div', 'cd-tb'), h2 = el('div', 'cd-hd'), t2 = el('div'), q2 = el('div', 'cd-q');
-      t2.appendChild(el('h3', '', t('tl') + (hot ? ' · ' + name(hot) : ''))); t2.appendChild(el('p', '', t(window.matchMedia('(pointer: coarse)').matches ? 'tlT' : 'tlS'))); h2.appendChild(t2);
-      ui.quick = [['q0', '', d.today], ['q7', addD(d.today, 1), addD(d.today, 7)], ['q30', addD(d.today, 1), addD(d.today, 30)], ['qA', '', '9']].map(function (x) { var y = btn(t(x[0]), false, function () { pick(x[1], x[2]); }); q2.appendChild(y); return [y, x[1], x[2]]; });
-      q2.appendChild(dateBox('from', function (v) { a = v; if (b < a) b = a; paint(); }));
-      q2.appendChild(dateBox('to', function (v) { b = v || '9'; if (a > b) a = b; paint(); }));
+      t2.appendChild(el('h3', '', t('tl') + (hot ? ' · ' + name(hot) : ''))); h2.appendChild(t2); ui.name = el('b'); h2.appendChild(ui.name);
+      [['q7', addD(d.today, 1), addD(d.today, 7)], ['q30', addD(d.today, 1), addD(d.today, 30)]].forEach(function (x) { q2.appendChild(picker(btn(t(x[0]), false), x[1], x[2])); });
+      var lv = el('select', 'lv'); lv.title = t('lev'); lv.setAttribute('aria-label', t('lev'));
+      t('lv').split(',').forEach(function (x, i) { var o = el('option', '', x); o.value = i; lv.appendChild(o); });
+      lv.value = lev; lv.onchange = function () { lev = +lv.value; left = null; draw(); }; q2.appendChild(lv);
+      ui.clr = btn('', false, function () { pick('', '9'); }); ui.clr.className = 'cd-x'; ui.clr.removeAttribute('aria-pressed'); ui.clr.title = t('clr'); ui.clr.setAttribute('aria-label', t('clr'));
+      ui.clr.innerHTML = '<svg viewBox="0 0 16 16"><path d="M1.5 2h11L8.500 7.500V12l-3 2V7.500z"/><path d="M10 10l4.500 4.500M14.500 10L10 14.500"/></svg>'; q2.appendChild(ui.clr);   // fixed icon
       h2.appendChild(q2); tb.appendChild(h2); ui.tl = timeline(); tb.appendChild(ui.tl); c.appendChild(tb); g.appendChild(c);
 
       // 2) free days + speed
-      var s = el('div', 'cd-s'); s.appendChild(freeDays()); s.appendChild(speed()); g.appendChild(s);
+      var s = el('div', 'cd-s'); var wk = weeks(); s.appendChild(calendar(wk)); s.appendChild(suggested(wk)); s.appendChild(speed()); g.appendChild(s);
       box.appendChild(el('div', 'cd-f', [t('egp'), t('upd') + d.at, t('asof') + files.map(function (x) { return x + ' ' + dmy(d.asof[x]); }).join(' · '), d.bad ? t('bad', d.bad) : ''].filter(Boolean).join(' · ')));
-      paint();
+      ui.tl.start(); paint();
       [].some.call(box.querySelectorAll('button,select'), function (x) { if (focusHotel ? x.getAttribute('data-h') === focusHotel : keep && x.title === keep) { x.focus({ preventScroll: true }); return true; } return false; });
     }
 
@@ -4118,8 +4234,8 @@ var TDASH = (function () {
   return { mount: mount };
 })();
 
-/* ---------- TEAM DASHBOARD boot v2 (2026-12-17): اللوحة تحت كروت "اختر الخدمة" في صفحة الفريق (#thHome) ----------
- * بتظهر لوحدها أول ما الفريق يدخل (بعد ما #thHome يبان)، بالباسورد اللي في #tpw.
+/* ---------- TEAM DASHBOARD boot v4 (2026-12-27): الرسوم تحت كروت الفنادق في شاشة "تتبع الشيكات" (#thChq) بس ----------
+ * بتتحمل أول ما الشاشة تتفتح، بالباسورد اللي في #tpw، وبتستخبى لما قايمة شيكات فندق تتفتح (#tcHotels موجود).
  * بتكلم السيرفر بـ google.script.run (الـ shim). لازم 'teamDash' تكون في قايمة الـ shim وفي apiFns_. */
 (function () {
   'use strict';
@@ -4135,15 +4251,21 @@ var TDASH = (function () {
   }
   var shownPw = null, wrap = null;
   function visible(el) { return el && el.style.display !== 'none' && el.offsetParent !== null; }
+  function build(scr, list) {
+    var st = document.createElement('style'); st.id = 'cd-place';
+    st.textContent = '#thChq>#tdWrap{direction:inherit;text-align:start;margin-top:10px}#thChq>#thChqList:has(#tcHotels)~#tdWrap{display:none !important}#thChq .tc-sh,#thChq .tc-rd{display:none}@media (min-width:1100px) and (min-height:540px){html.s3:not(#_):not(#_) #thChq>#tdWrap{margin-top:6px}html.s3:not(#_):not(#_) #thChqList:not(:has(#tcHotels)){flex:none !important}html.s3:not(#_):not(#_) #thChqList:not(:has(#tcHotels)) .s3-hd,html.s3:not(#_):not(#_) #thChqList:not(:has(#tcHotels)) .tc-hint:not(.bad){display:none}html.s3:not(#_):not(#_) #thChqList:not(:has(#tcHotels)) .tc-sts{gap:8px;margin-bottom:6px}html.s3:not(#_):not(#_) #thChqList:not(:has(#tcHotels)) .tc-sts .tc-card{padding:3px 12px;border-radius:10px;display:flex;flex-flow:row wrap;align-items:center;align-content:flex-start;gap:0 12px;height:44px;overflow:hidden}html.s3:not(#_):not(#_) #thChqList:not(:has(#tcHotels)) .tc-sts .tc-card.on{padding:2px 11px}html.s3:not(#_):not(#_) #thChqList:not(:has(#tcHotels)) .tc-sts .tc-card b{flex:1 0 calc(100% - 80px);font-size:13.5px;line-height:1.5;white-space:nowrap}html.s3:not(#_):not(#_) #thChqList:not(:has(#tcHotels)) .tc-sts .tc-card small{font-size:11.5px !important;line-height:1.3;white-space:nowrap}html.s3:not(#_):not(#_) #thChqList:not(:has(#tcHotels)) .tc-sts .tc-card i{font-size:17px;line-height:1.2}html.s3:not(#_):not(#_) #thChqList:not(:has(#tcHotels)) .tc-cards{grid-template-columns:repeat(9,minmax(0,1fr)) !important;gap:5px;min-height:0;overflow:visible}html.s3:not(#_):not(#_) #thChqList:not(:has(#tcHotels)) .tc-cards .tc-card{padding:2px 9px 3px;border-radius:9px;gap:0 4px;grid-template-rows:auto auto auto;align-items:center}html.s3:not(#_):not(#_) #thChqList:not(:has(#tcHotels)) .tc-cards .tc-card b{font-size:12.5px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}html.s3:not(#_):not(#_) #thChqList:not(:has(#tcHotels)) .tc-cards .tc-card i{grid-row:1;font-size:14.5px;line-height:1.3}html.s3:not(#_):not(#_) #thChqList:not(:has(#tcHotels)) .tc-cards .tc-card small{display:none}html.s3:not(#_):not(#_) #thChqList:not(:has(#tcHotels)) .tc-cards .tc-card.all .tc-tot{display:contents}html.s3:not(#_):not(#_) #thChqList:not(:has(#tcHotels)) .tc-sh{display:block;grid-column:1;grid-row:2;direction:ltr;justify-self:start;max-width:100%;font-size:11px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}html.s3:not(#_):not(#_) #thChqList:not(:has(#tcHotels)) .tc-rd{display:block;grid-column:2;grid-row:2;font-size:10.5px;line-height:1.35;color:#2F67A8;white-space:nowrap}html.dk.s3:not(#_):not(#_) #thChqList:not(:has(#tcHotels)) .tc-rd{color:#8FBDF0}html.s3:not(#_):not(#_) #thChqList:not(:has(#tcHotels)) .tc-cards .s3-sg{grid-row:3;height:4px;margin:2px 0 0}}@media (min-width:1100px) and (max-width:1500px){html.s3:not(#_):not(#_) #thChqList:not(:has(#tcHotels)) .tc-sts .tc-card{column-gap:7px}html.s3:not(#_):not(#_) #thChqList:not(:has(#tcHotels)) .tc-sts .tc-card small{font-size:10.5px !important;letter-spacing:-.2px}}html.s3:not(#_):not(#_) #thChqList:not(:has(#tcHotels)) .tc-card.all .tc-sh{grid-column:1/-1 !important}@media (max-width:820px){html.s3:not(#_):not(#_) #thChqList:not(:has(#tcHotels)) .s3-hd>b,html.s3:not(#_):not(#_) #thChqList:not(:has(#tcHotels)) .tc-hint:not(.bad){display:none}html.s3:not(#_):not(#_) #thChqList:not(:has(#tcHotels)) .tc-cards{grid-template-columns:repeat(3,minmax(0,1fr)) !important;gap:6px}html.s3:not(#_):not(#_) #thChqList:not(:has(#tcHotels)) .tc-cards .tc-card{padding:5px 8px;border-radius:10px;gap:0 4px}html.s3:not(#_):not(#_) #thChqList:not(:has(#tcHotels)) .tc-cards .tc-card b{font-size:12.5px;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}html.s3:not(#_):not(#_) #thChqList:not(:has(#tcHotels)) .tc-cards .tc-card i{grid-row:1;font-size:14px}html.s3:not(#_):not(#_) #thChqList:not(:has(#tcHotels)) .tc-cards .tc-card small,html.s3:not(#_):not(#_) #thChqList:not(:has(#tcHotels)) .tc-cards .tc-rd{display:none}html.s3:not(#_):not(#_) #thChqList:not(:has(#tcHotels)) .tc-cards .tc-card.all .tc-tot{display:contents}html.s3:not(#_):not(#_) #thChqList:not(:has(#tcHotels)) .tc-sh{display:block;grid-column:1/-1;direction:ltr;justify-self:start;max-width:100%;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}html.s3:not(#_):not(#_) #thChqList:not(:has(#tcHotels)) .tc-cards .s3-sg{height:4px;margin:2px 0 0}}';
+    document.head.appendChild(st);
+    wrap = document.createElement('div'); wrap.id = 'tdWrap'; wrap.className = 'no-print'; list.insertAdjacentElement('afterend', wrap);
+  }
   function check() {
-    var home = $('thHome'), pwBox = $('tpw');
-    if (!home || !pwBox) return;
+    var scr = $('thChq'), list = $('thChqList'), pwBox = $('tpw');
+    if (!scr || !list || !pwBox) return;
     if (!wrap) {
       if (typeof TDASH === 'undefined') { err('TDASH module missing'); return; }
-      wrap = document.createElement('div'); wrap.id = 'tdWrap'; wrap.className = 'no-print'; wrap.style.marginTop = '18px';
-      home.appendChild(wrap);
+      build(scr, list);
     }
-    if (!visible(home)) return;
+    if (!pwBox.value && shownPw) { shownPw = null; wrap.textContent = ''; }   // signed out: no figures stay in the page
+    if (!visible(scr)) return;
     var pw = pwBox.value;
     if (!pw || pw === shownPw) return;            // نفس العضو: اللوحة اللي اتحملت تفضل زي ما هي
     shownPw = pw;
@@ -4153,7 +4275,7 @@ var TDASH = (function () {
     check();
     new MutationObserver(function () { check(); })
       .observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['style', 'class'] });
-    setTimeout(function () { if (!$('thHome')) err('#thHome not found after 15s - dashboard not added'); }, 15000);
+    setTimeout(function () { if (!$('thChqList')) err('#thChqList not found after 15s - charts not added'); }, 15000);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
@@ -5128,8 +5250,8 @@ html.s3:not(#_):not(#_) #lview>div:last-child{overflow-x:auto}
   html.s3:not(#_):not(#_) #teamCard .th-top{margin-bottom:8px;min-height:34px;flex:none}html.s3:not(#_):not(#_) #teamCard .hint{flex:none}
   /* team home: filters, 4 numbers, then 4 columns */
   html.s3:not(#_):not(#_) #thHome .th-top{margin-bottom:2px;min-height:28px}html.s3:not(#_):not(#_) #teamCard[data-stage="home"] :has(>#tcpOpen){top:1px !important}
-  html.s3:not(#_):not(#_) #thHome .th-grid{flex:none}html.s3:not(#_):not(#_) #thHome .th-card{padding:8px 14px}html.s3:not(#_):not(#_) #thHome .s3-ic svg{width:28px;height:28px}
-  html.s3:not(#_):not(#_) #thHome #tdWrap{flex:1 0 330px;min-height:0;display:flex;flex-direction:column;margin-top:8px !important}html.s3:not(#_):not(#_) .td-root{flex:1;min-height:0;display:flex;flex-direction:column}
+  html.s3:not(#_):not(#_) #thHome .th-grid{flex:none}html.s3:not(#_):not(#_) #thHome .th-card{padding:8px 14px}html.s3:not(#_):not(#_) #thHome .s3-ic svg{width:44px;height:44px}html.s3:not(#_):not(#_) #thHome .th-grid{margin-top:14px;gap:14px}html.s3:not(#_):not(#_) #thHome .th-card{padding:30px 18px}html.s3:not(#_):not(#_) #thHome .th-card b{font-size:18px}html.s3:not(#_):not(#_) #thHome .th-card span{white-space:normal;font-size:13px}
+  html.s3:not(#_):not(#_) #thChq #tdWrap{overflow:hidden}html.s3:not(#_):not(#_) .td-root{flex:1;min-height:0;display:flex;flex-direction:column}
   html.s3:not(#_):not(#_) .td-root .td-top{padding:6px 16px;flex:none}
   html.s3:not(#_):not(#_) .td-root .td-body{flex:1;min-height:0;margin-top:8px;gap:8px;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr) minmax(0,.95fr) minmax(0,1.6fr);grid-template-rows:auto minmax(0,1fr) minmax(0,1fr)}
   html.s3:not(#_):not(#_) .td-root .td-body:has(>.td-card:first-child){display:block}
@@ -5203,8 +5325,7 @@ html.s3:not(#_):not(#_) #lview>div:last-child{overflow-x:auto}
   html.s3:not(#_):not(#_) .td-root .td-body .td-hint{display:none}html.s3:not(#_):not(#_) .td-root .td-kpi i{display:none}html.s3:not(#_):not(#_) .td-root .td-kpi{padding:3px 14px}html.s3:not(#_):not(#_) .td-root .td-kpi b{font-size:18px}
   html.s3:not(#_):not(#_) .td-root .td-card{padding:5px 11px}html.s3:not(#_):not(#_) .td-root .td-dn svg{width:74px;height:74px}html.s3:not(#_):not(#_) .td-root .td-dl div{padding:1px 0;font-size:11.5px}html.s3:not(#_):not(#_) .td-root .td-note{display:none}
   html.s3:not(#_):not(#_) .td-root .td-grid+.td-card .td-hb{min-height:13px;font-size:11.5px;line-height:1.1}html.s3:not(#_):not(#_) .td-root .td-grid .td-card:nth-child(1) .td-hb{min-height:15px;font-size:12px}
-  html.s3:not(#_):not(#_) #thHome .th-card{padding:5px 13px}html.s3:not(#_):not(#_) #thHome #tdWrap{flex-basis:280px}
-  html.s3:not(#_):not(#_) #thChq .tc-sts .tc-card{padding:3px 13px}html.s3:not(#_):not(#_) #thChq .tc-sts .tc-card.on{padding:2px 12px}html.s3:not(#_):not(#_) #thChq .tc-cards .tc-card{padding:4px 11px}html.s3:not(#_):not(#_) #thChq .tc-cards .tc-card small{font-size:12px;line-height:1.35}html.s3:not(#_):not(#_) #thChq .tc-cards~.tc-hint{margin:3px 0 0 !important}
+    html.s3:not(#_):not(#_) #thChq .tc-sts .tc-card{padding:3px 13px}html.s3:not(#_):not(#_) #thChq .tc-sts .tc-card.on{padding:2px 12px}html.s3:not(#_):not(#_) #thChq .tc-cards .tc-card{padding:4px 11px}html.s3:not(#_):not(#_) #thChq .tc-cards .tc-card small{font-size:12px;line-height:1.35}html.s3:not(#_):not(#_) #thChq .tc-cards~.tc-hint{margin:3px 0 0 !important}
   html.s3:not(#_):not(#_) .s3-lr{padding:4px 12px !important;margin-bottom:5px}html.s3:not(#_):not(#_) .s3-hc{padding:6px 14px}html.s3:not(#_):not(#_) #sxChq .cq-rules ul{font-size:11.5px;line-height:1.4}html.s3:not(#_):not(#_) #sxChq .cq-rules{padding:4px 14px}
   html.s3:not(#_):not(#_) .s3-rail .sx-hc{padding:2px 10px;margin-bottom:3px}html.s3:not(#_):not(#_) .s3-rail .sx-hc:has(.on){padding:1px 9px}html.s3:not(#_):not(#_) .s3-rail .m button{padding:1px 8px;font-size:12px}html.s3:not(#_):not(#_) .s3-rail h4{font-size:13.5px}
   html.s3:not(#_):not(#_) #tmOv .tm-grid:not(.tm-sc *) .tm-card span:not(.tm-by){display:none}html.s3:not(#_):not(#_) #tmOv.tm-home h3{margin:6px 0 4px}html.s3:not(#_):not(#_) #tmOv .tm-st>button{min-height:36px;padding:4px 10px}html.s3:not(#_):not(#_) #tmOv .tm-more{margin-top:7px}
