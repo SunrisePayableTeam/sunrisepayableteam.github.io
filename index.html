@@ -3879,7 +3879,10 @@ var TCHQ = (function () {
 </style>
 <!-- TEAM DASHBOARD v1 (2026-12-17): لوحة الشيكات تحت كروت صفحة الفريق -->
 <script>
-/* ---------- TEAM CHARTS v8 (27-12-2026): الشاشة من الشمال لليمين دايمًا حتى بالعربي، والمستحق متقسم (حتى اليوم / باقي الشهر / بعده)، والرصيد جنبه (قرار محمد) ----------
+/* ---------- TEAM CHARTS v9 (31-12-2026): 6 كروت من غير تكرار، أزرق ملكي، المبالغ "ج.م"، من غير عملات أجنبية (SHOWFX)، والحد اليومي 2 مليون لكل فندق (قرار محمد) ----------
+ * العمود متقسم: متأخر (قبل النهارده) / خلال 7 أيام (النهارده + 7) / لاحقًا. شريط الوقت اتشال من "تم التسليم ولم يُصرف" بس، وباقي الحالات زي ما هي.
+ * الأيام المتاحة: الحد لكل فندق. في "كل الفنادق" اليوم بيتحسب على أكتر فندق عليه استحقاق، فالمتاح يكفي أي فندق.
+ * ---------- v8 (27-12-2026): الشاشة من الشمال لليمين دايمًا حتى بالعربي، والمستحق متقسم (حتى اليوم / باقي الشهر / بعده)، والرصيد جنبه (قرار محمد) ----------
  * الأرصدة: act.bal = { at: {CIB: 'yyyy-mm-dd', AAIB: ...}, b: [[بنك، فندق، المتاح بالجنيه]] }. لو السيرفر مابعتهاش، كل خانات الرصيد بتختفي. ممنوع تتكتب في الملف ده لأنه مفتوح للعامة.
  * ---------- v7: شاشة تتبع الشيكات كلها (قرار محمد): البنك ← الحالة ← الفنادق اللي فيها مبالغ بس ← الرسوم ← التايم لاين ----------
  * كل اختيار (بنك / حالة / فندق / مورد / تاريخ) بيغيّر كل اللي في الشاشة. مصدر "تم التسليم ولم يُصرف" = ملف موقف البنك (teamDash)، وباقي الحالات = شيكات البوابة (TCHQ.data).
@@ -3897,6 +3900,8 @@ var TDASH = (function () {
     GSH: 'Alma Bay', ARH: 'Anjum', CPH: 'Alora', DRH: 'Solara', RVH: 'Serano', LJH: 'Azalea', CAH: 'Cardina', CBS: 'Juman', MBH: 'Makadi Boutique' };
   var HOLS = ['01-07', '01-25', '04-25', '05-01', '06-30', '07-23', '10-06'];   // fixed-date bank holidays: never suggested. Eids and moved holidays are not known here
   var SYM = { USD: '$', EUR: '€', GBP: '£' };
+  var SHOWFX = false;                                           // foreign currency cheques: hidden until there is a way to manage them (Mohamed 31-12-2026)
+  var LIM = 2000000;                                            // daily limit of dues for ONE hotel
   var LOW = 500000;                                             // red: less than this is left after the dues of the month
   var SUG = 10;                                                 // how many suggested days
   var T = {
@@ -3905,7 +3910,7 @@ var TDASH = (function () {
     retry: ['إعادة المحاولة', 'Try again'],
     st0: ['تحت التوقيع', 'Being signed'], st1: ['جاهز للتسليم', 'Ready to hand over'], st2: ['تم التسليم ولم يُصرف', 'Handed over, not cashed'], st3: ['تم الصرف', 'Cashed'], thisM: ['هذا الشهر', 'this month'],
     bal: ['الرصيد المتاح', 'Available balance'], balS: ['حتى {0}', 'As of {0}'], dueM: ['المستحق حتى {0}', 'Due up to {0}'], left: ['المتبقي بعد مستحق الشهر', 'Left after this month'], rem: ['المتبقي {0}', 'Left {0}'], noBal: ['الرصيد غير متاح', 'No balance'],
-    g1: ['حتى اليوم', 'Up to today'], g2: ['باقي الشهر', 'Rest of the month'], g3: ['بعد الشهر', 'After this month'], aft: ['بعد {0}', 'After {0}'],
+    g1: ['متأخر', 'Past due'], g2: ['خلال 7 أيام', 'Within 7 days'], g3: ['لاحقًا', 'Later'], hid: ['{0} شيك بعملات أجنبية غير معروضة', '{0} foreign currency cheques not shown'], clrB: ['عرض كل التواريخ', 'Show all dates'], tight: ['الأعلى: {0}', 'Top: {0}'], aft: ['بعد {0}', 'After {0}'],
     bank: ['البنك', 'Bank'], list: ['قائمة الشيكات ({0})', 'Cheque list ({0})'], listS: ['قائمة المسجَّل على البوابة ({0})', 'List: on the portal ({0})'], noBk: ['{0} شيك بنكها غير محدد: تظهر عند اختيار البنكين', '{0} cheques with unknown bank: shown under Both banks'],
     none: ['لا توجد شيكات في هذا الاختيار.', 'No cheques in this selection.'], byH: ['المبالغ لكل فندق', 'Amount per hotel'], sup: ['أكبر الموردين', 'Largest suppliers'], supS: ['اضغط على مورد لعرض شيكاته في كل فندق', 'Click a supplier to see his cheques per hotel'],
     tlM: ['مستحقات شهر', 'Month of dues'], tlC: ['تاريخ الصرف من البنك', 'Date cashed'], older: ['أقدم', 'Older'], a1: ['الإجمالي', 'Total'], a2: ['مستحقات شهور سابقة', 'Dues of earlier months'], a3: ['مستحقات الشهر الحالي', 'Dues of this month'], b1: ['صُرف هذا الشهر', 'Cashed this month'], b2: ['صُرف آخر 7 أيام', 'Cashed in the last 7 days'], b3: ['إجمالي ما صُرف', 'Total cashed'], src: ['من شيكات البوابة', 'From the portal cheques'],
@@ -3919,15 +3924,15 @@ var TDASH = (function () {
     today: ['اليوم', 'Today'], upTo: ['حتى {0}', 'Up to {0}'], since: ['من {0} وما بعده', 'From {0} onwards'],
    
     fH: ['المستحق في الأيام القادمة', 'Due in the coming days'], fS: ['اضغط على يوم لعرض المستحق فيه على كل فندق · الجمعة والسبت على الأحد', 'Click a day to see each hotel · Friday and Saturday counted on Sunday'], free: ['فاضي', 'Free'],
-    gH: ['أيام مقترحة لاستحقاقات جديدة', 'Suggested new due dates'], gS: ['أقرب أيام لم تصل لنصف الحد · المسلَّمة فقط', 'Nearest days under half the limit · collected only'], lim: ['الحد اليومي', 'Daily limit'], limT: ['المقترح تلقائيًا: متوسط الأيام التي عليها استحقاق. اكتب رقمًا لتغييره، أو امسحه للرجوع للتلقائي.', 'Automatic: average of the days that have dues. Type an amount to change it, or clear it to go back.'],
-    gN: ['لا توجد أيام أقل من نصف الحد اليومي في الأسابيع الخمسة القادمة.', 'No day is under half the daily limit in the next five weeks.'], g0: ['لا توجد شيكات مستحقة قادمة: كل الأيام متاحة. اكتب الحد اليومي لعرض الرسم.', 'No coming dues: every day is free. Type a daily limit to draw the chart.'], gD: ['المستحق حاليًا', 'Due now'], gR: ['متاح حتى الحد', 'Room up to the limit'], wd: ['الأحد,الاثنين,الثلاثاء,الأربعاء,الخميس', 'Sun,Mon,Tue,Wed,Thu'],
+    gH: ['أيام متاحة لاستحقاقات جديدة', 'Days free for new due dates'], gS: ['المتاح للفندق تحت الحد · الشيكات المسلَّمة فقط', 'Room for the hotel under the limit · collected cheques only'], gA: ['المتاح يكفي أي فندق: محسوب على أعلى فندق في اليوم · المسلَّمة فقط', 'Room for any hotel: based on the highest hotel of the day · collected only'], lim: ['الحد اليومي للفندق', 'Daily limit per hotel'], limT: ['الحد لكل فندق 2,000,000. اكتب رقمًا لتغييره على هذا الجهاز، أو امسحه للرجوع.', 'The limit is 2,000,000 per hotel. Type an amount to change it on this device, or clear it to go back.'],
+    gN: ['لا توجد أيام أقل من نصف الحد اليومي في الأسابيع الخمسة القادمة.', 'No day is under half the daily limit in the next five weeks.'], gD: ['المستحق حاليًا', 'Due now'], gR: ['متاح حتى الحد', 'Room up to the limit'], wd: ['الأحد,الاثنين,الثلاثاء,الأربعاء,الخميس', 'Sun,Mon,Tue,Wed,Thu'],
     noDue: ['لم يصل ملف موقف البنك بعد.', 'No bank situation file yet.'], asof: ['ملف البنك: ', 'Bank file: '],
-    upd: ['آخر تحديث: ', 'Updated: '], bad: ['{0} سطر بياناته ناقصة وغير محسوب', '{0} rows with missing data, not counted'], egp: ['المبالغ بالجنيه', 'Amounts in EGP'], n: [' شيك', ' cheques']
+    upd: ['آخر تحديث: ', 'Updated: '], bad: ['{0} سطر بياناته ناقصة وغير محسوب', '{0} rows with missing data, not counted'], egp: ['المبالغ بالجنيه المصري (ج.م) · M = مليون، K = ألف', 'Amounts in EGP · M = million, K = thousand'], cur: ['ج.م', 'EGP'], mil: ['مليون', 'M'], tho: ['ألف', 'K'], n: [' شيك', ' cheques']
   };
   var CSS = [
     '.cd{--c1:#4A82C4;--c2:#BFD9F5;--c4:#2F67A8;--tr:#F0F5FC;--sf:#fff;--ts:#DEE4EC;--tv:#B4BFCE;color:var(--n);font-size:13px;line-height:1.4;display:flex;flex-direction:column;gap:8px;flex:1;min-height:0}',
     'html.dk .cd{--c1:#6FA3DC;--c2:#35557D;--c4:#A9CDF5;--tr:#101B2D;--sf:#172338;--ts:#22324A;--tv:#48607F}',
-    '.cd *{box-sizing:border-box}.cd .cd-k{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;flex:none}',
+    '.cd *{box-sizing:border-box}.cd .cd-k{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:8px;flex:none}',
     '.cd .cd-t{background:var(--sf);border:1px solid var(--ln);border-radius:12px;padding:5px 14px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}.cd button.cd-t{width:100%;height:auto;margin:0;color:inherit;font:inherit;font-weight:400;line-height:1.4;text-align:start;cursor:pointer}.cd button.cd-t:hover{border-color:var(--md)}.cd .cd-t.on{background:var(--lt);border-color:var(--md);box-shadow:inset 0 0 0 1px var(--md)}',
     '.cd .cd-t strong{font-size:13.5px;font-weight:600}.cd .cd-t small{font-size:12px;color:var(--mu);grid-column:1}.cd .cd-t b{grid-column:2;grid-row:1/3;font-size:21px;font-weight:600;direction:ltr}',
     '.cd .cd-g{flex:1;min-height:0;display:grid;grid-template-columns:2.3fr 1fr;gap:8px}.cd .cd-s{display:flex;flex-direction:column;gap:8px;min-height:0;min-width:0}',
@@ -3966,14 +3971,19 @@ var TDASH = (function () {
     'html.s3:not(#_):not(#_):not(#_) #teamCard #thChq,html.s3:not(#_):not(#_):not(#_) #teamCard #thChq .th-top{direction:ltr}html.s3:not(#_):not(#_):not(#_) #teamCard #thChq .s3-bk:before,html.s3:not(#_):not(#_):not(#_) #teamCard #thChq .th-top .linkbtn:before{content:"←"}.cd{direction:ltr;text-align:left}.cd strong,.cd small,.cd p,.cd h3,.cd span,.cd .cd-hd>b,.cd .cd-mo b,.cd .cd-f,.cd .cd-m,.cd .cd-w>b{unicode-bidi:plaintext}.cd strong,.cd h3,.cd p,.cd .cd-f,.cd .cd-t small,.cd .cd-st small,.cd .cd-hc span,.cd .cd-hc small{text-align:left}.cd .cd-hc b{text-align:left !important}',
     '.cd{--b0:#1F4E8C;--b1:#5F97D8;--b2:#C3D9F2;--bg:#DDE5EE;--rd:#A8513F;--rb:#FDF7F5}html.dk .cd{--b0:#A9CDF5;--b1:#5F97D8;--b2:#35557D;--bg:#2B3B54;--rd:#F0A493;--rb:#2B2230}.cd .cd-h .b.k{gap:3px;width:84%;max-width:56px;justify-content:center}.cd .cd-h .b.k i{flex:1 1 0;max-width:26px}.cd .cd-h .b i.bl{background:var(--bg)}.cd .cd-h .b i.st{display:flex;flex-direction:column;background:none;overflow:hidden}.cd .cd-h .b i.st em{display:block}.cd em.e0{background:var(--b0)}.cd em.e1{background:var(--b1)}.cd em.e2{background:var(--b2)}.cd em.eb{background:var(--bg)}',
     '.cd .cd-lg{display:flex;flex-wrap:wrap;gap:0 14px;font-size:12px;color:var(--mu)}.cd .cd-lg em{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px}.cd .cd-hc .low{border-color:var(--rd);background:var(--rb)}.cd .cd-hc .low small,.cd .cd-t.low b{color:var(--rd);font-weight:600}.cd div.cd-t{cursor:default}',
+    // v9: royal blue (dark = most important; in dark mode light = most important), six cards, hotels over the full width
+    '.cd{--c1:#378ADD;--c2:#B5D4F4;--c4:#0C447C;--b0:#0C447C;--b1:#378ADD;--b2:#B5D4F4}html.dk .cd{--c1:#378ADD;--c2:#2A4A72;--c4:#B5D4F4;--b0:#D6E8FB;--b1:#4E9BE8;--b2:#25548A}',
+    '.cd .cd-top{display:flex;justify-content:space-between;align-items:center;gap:6px 12px;flex-wrap:wrap}.cd .cd-asof{font-size:12px;color:var(--mu);unicode-bidi:plaintext}.cd .cd-st{grid-template-columns:repeat(6,minmax(0,1fr))}.cd .cd-st button{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0 8px;padding:4px 12px}.cd .cd-st strong{flex:1 0 100%;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cd .cd-st b{unicode-bidi:plaintext;white-space:nowrap;font-size:17px}.cd .cd-st small{flex:none;font-size:11.5px}.cd .cd-st .late b{color:var(--c4)}.cd .cd-st .late{border-inline-start:4px solid var(--b0)}',
     '@media (min-width:1100px){.cd .cd-g{grid-template-columns:1.35fr 1fr}.cd .cd-s{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}.cd .cd-t{display:flex;gap:10px;padding:3px 14px}.cd .cd-t small{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cd .cd-t strong{white-space:nowrap}.cd .cd-t b{font-size:18px}',
     '.cd .cd-p{flex:1;justify-content:space-evenly}.cd .cd-p button{grid-template-columns:84px minmax(0,1fr) 32px 40px;gap:6px}.cd .cd-s .cd-c:not(.g) p{display:none}.cd .cd-r{min-height:80px}.cd button:focus-visible{outline-offset:-2px !important}}',
     '@media (min-width:1100px) and (max-width:1500px){.cd .cd-g>.cd-c .cd-hd select[title]{display:none}.cd .cd-r{gap:1px}.cd .cd-h .m{font-size:10px;letter-spacing:-.2px}.cd .cd-w button{gap:3px !important;font-size:10.5px !important;letter-spacing:-.2px}.cd .cd-w button small{font-size:10px}}',
     '@media (min-width:1100px) and (max-height:850px){.cd .cd-gb{min-height:58px}.cd .cd-l{display:none}.cd .cd-w{grid-auto-rows:minmax(22px,1fr);gap:3px}.cd .cd-w button{flex-direction:row;gap:7px}.cd,.cd .cd-g,.cd .cd-s{gap:6px}.cd .cd-c{padding:5px 11px}}',
     '@media (min-width:1100px) and (max-height:665px){.cd .cd-g .cd-s p,.cd .cd-f{display:none}.cd .cd-w{grid-auto-rows:minmax(17px,1fr);gap:2px}.cd .cd-w button{padding:0 2px;font-size:11px;line-height:1}.cd .cd-w b{line-height:14px}.cd .cd-gb{min-height:40px}.cd .cd-gb small{display:none}.cd .cd-p{font-size:11.5px}.cd .cd-p button{padding:0 4px;line-height:1.25}.cd,.cd .cd-g,.cd .cd-s{gap:4px}.cd .cd-c{padding:3px 10px}.cd .cd-h .m{height:1.2em}.cd h3{font-size:13.5px}.cd .cd-t{padding:1px 14px}}',
     '@media (min-width:1100px) and (max-height:700px){.cd .cd-g{grid-template-columns:1.1fr 1fr}.cd .cd-s{grid-template-columns:1fr 1.35fr;grid-template-rows:minmax(0,1fr)}.cd .cd-s .cd-c.g{grid-column:2;grid-row:1}.cd .cd-hc small:not(.rem){display:none}.cd .cd-gb small{display:none}.cd .cd-gb button{font-size:10.5px;letter-spacing:-.3px}.cd .cd-c.cd-tb{padding:2px 12px}.cd .cd-st button{padding:1px 12px}.cd .cd-r{min-height:60px}.cd .cd-h .m{height:1.2em}.cd .cd-g .cd-s p{display:none}.cd .cd-w button{flex-direction:column;gap:0 !important}.cd .cd-gb button:nth-child(n+8){display:none}.cd .g .cd-hd h3{white-space:nowrap;font-size:12.5px}.cd .cd-lm input{width:78px}.cd .cd-g.two .cd-sp button{line-height:1.25;font-size:12px;padding:0 4px}}',
-    '@media (max-width:1099px){.cd .cd-top{grid-template-columns:minmax(0,1fr)}.cd .cd-g,.cd .cd-g.two{grid-template-columns:minmax(0,1fr) !important}.cd .cd-c{overflow:visible}.cd .cd-r{min-height:190px}.cd .cd-s .cd-c:first-child,.cd .cd-s .cd-c.g{flex:none}.cd .cd-gb{height:140px;flex:none}}',
-    '@media (max-width:820px){.cd .cd-st{grid-template-columns:1fr 1fr}.cd .cd-st button{padding:6px 10px;display:block}.cd .cd-st b{display:block;text-align:start}.cd .cd-bk button{flex:1;height:38px}.cd .cd-hc{grid-template-columns:repeat(3,minmax(0,1fr))}.cd .cd-hc button{padding:5px 8px}.cd .cd-gb{gap:1px}.cd .cd-gb button{font-size:10px}.cd .cd-gb small{font-size:9px}.cd .cd-k{grid-template-columns:minmax(0,1fr)}.cd .cd-t{padding:7px 12px}.cd .cd-r{display:block}.cd .cd-h{display:grid;grid-template-columns:104px minmax(0,1fr) 48px;gap:8px;width:100%;height:30px;padding:0 4px;text-align:left}.cd .cd-h .b{order:0;grid-area:1/2;width:100%;max-width:none;height:11px;margin:0;border-radius:4px;background:var(--tr);overflow:hidden}.cd .cd-h .b i{width:var(--p);height:100%;border-radius:4px}.cd .cd-h .b i.st{flex-direction:row-reverse;justify-content:flex-end}.cd .cd-h .b.k{flex-direction:column;align-items:flex-start;gap:2px;width:100%;max-width:none;height:18px;background:none}.cd .cd-h .b.k i{max-width:none;min-height:0}.cd .cd-h .m{grid-area:1/1;height:auto;white-space:nowrap;text-align:left}.cd .cd-h .v{grid-area:1/3;text-align:right}.cd .cd-q button,.cd .cd-q select{height:34px}.cd .cd-d u{height:30px}.cd .cd-d u s{width:14px}.cd .cd-tl{--w:27px}.cd .cd-t small{display:block}}'
+    '@media (min-width:1100px){.cd .cd-g.v9{grid-template-columns:minmax(0,1fr) !important;grid-template-rows:minmax(0,1.15fr) minmax(0,1fr)}.cd .cd-g.v9 .cd-s{grid-template-columns:1.25fr 1fr;grid-template-rows:minmax(0,1fr)}.cd .cd-g.v9 .cd-s .cd-c.g{grid-column:2;grid-row:1}.cd .cd-g.v9 .cd-h .b{max-width:46px}.cd .cd-g.v9 .cd-h .m{height:1.3em;font-size:12px;letter-spacing:0;white-space:nowrap}.cd .cd-g.v9 .cd-l{display:flex}.cd .cd-g.v9 .cd-w{grid-auto-rows:minmax(18px,1fr)}.cd .cd-g.v9 .cd-w button{flex-direction:row;gap:8px !important}}',
+    '@media (min-width:1100px) and (max-height:760px){.cd .cd-g.v9 .cd-l{display:none}.cd .cd-g.v9 .cd-r{min-height:56px}.cd .cd-g.v9 .cd-w{grid-auto-rows:minmax(15px,1fr);gap:2px}.cd .cd-g.v9 .cd-w button{padding:0 3px;line-height:1}.cd .cd-g.v9 .cd-gb{min-height:44px}.cd .cd-g.v9 p{display:none}.cd .cd-g.v9 .cd-gb small{display:none}.cd .cd-st button{padding:1px 10px}.cd .cd-st strong{font-size:12px}.cd .cd-st b{font-size:15px}.cd .cd-bk button{height:27px}}',
+    '@media (max-width:1099px){.cd .cd-st{grid-template-columns:repeat(3,minmax(0,1fr))}.cd .cd-top{grid-template-columns:minmax(0,1fr)}.cd .cd-g,.cd .cd-g.two{grid-template-columns:minmax(0,1fr) !important}.cd .cd-c{overflow:visible}.cd .cd-r{min-height:190px}.cd .cd-s .cd-c:first-child,.cd .cd-s .cd-c.g{flex:none}.cd .cd-gb{height:140px;flex:none}}',
+    '@media (max-width:820px){.cd .cd-st{grid-template-columns:1fr 1fr}.cd .cd-bk{flex:1 1 100%}.cd .cd-st button{padding:5px 10px}.cd .cd-st b{font-size:15px}.cd .cd-bk button{flex:1;height:38px}.cd .cd-hc{grid-template-columns:repeat(3,minmax(0,1fr))}.cd .cd-hc button{padding:5px 8px}.cd .cd-gb{gap:1px}.cd .cd-gb button{font-size:10px}.cd .cd-gb small{font-size:9px}.cd .cd-k{grid-template-columns:minmax(0,1fr)}.cd .cd-t{padding:7px 12px}.cd .cd-r{display:block}.cd .cd-h{display:grid;grid-template-columns:104px minmax(0,1fr) 48px;gap:8px;width:100%;height:30px;padding:0 4px;text-align:left}.cd .cd-h .b{order:0;grid-area:1/2;width:100%;max-width:none;height:11px;margin:0;border-radius:4px;background:var(--tr);overflow:hidden}.cd .cd-h .b i{width:var(--p);height:100%;border-radius:4px}.cd .cd-h .b i.st{flex-direction:row-reverse;justify-content:flex-end}.cd .cd-h .b.k{flex-direction:column;align-items:flex-start;gap:2px;width:100%;max-width:none;height:18px;background:none}.cd .cd-h .b.k i{max-width:none;min-height:0}.cd .cd-h .m{grid-area:1/1;height:auto;white-space:nowrap;text-align:left}.cd .cd-h .v{grid-area:1/3;text-align:right}.cd .cd-q button,.cd .cd-q select{height:34px}.cd .cd-d u{height:30px}.cd .cd-d u s{width:14px}.cd .cd-tl{--w:27px}.cd .cd-t small{display:block}}'
   ].join('\n');
 
   function en() { return document.documentElement.lang === 'en'; }
@@ -3981,6 +3991,8 @@ var TDASH = (function () {
   function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; }
   function full(n) { return Math.round(n).toLocaleString('en-US'); }
   function short(n) { return n < 0 ? '-' + short(-n) : n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? Math.round(n / 1e3) + 'K' : full(n); }
+  /** card amount with its unit: '12.4 مليون ج.م' / '12.4M EGP' */
+  function big(n) { var x = Math.abs(n), sg = n < 0 ? '-' : '', m = x >= 999500; return sg + (m ? (x / 1e6).toFixed(1) : x >= 1e3 ? String(Math.round(x / 1e3)) : full(x)) + (x >= 1e3 ? (en() ? '' : ' ') + t(m ? 'mil' : 'tho') : '') + ' ' + t('cur'); }
   function dmy(s) { return /^\d{4}-\d{2}-\d{2}/.test(s) ? s.slice(8, 10) + '/' + s.slice(5, 7) : ''; }
   function name(h) { return NAMES[h] || h; }
   function addD(s, n) { return new Date(Date.parse(s + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10); }
@@ -4017,8 +4029,8 @@ var TDASH = (function () {
       if (!L) return null;
       if (memo.L !== L) memo = { L: L };
       if (!memo[s]) {
-        memo[s] = { e: [], f: [] };
-        L.rows.forEach(function (x) { if (x[6] === s) memo[s][x[5] === 'EGP' ? 'e' : 'f'].push([x[8], L.hotels[x[0]][0], s === 3 ? x[7] || '' : x[3], x[4], 1, L.g[x[1]], x[5]]); });
+        memo[s] = { e: [], f: [], hid: 0 };
+        L.rows.forEach(function (x) { if (x[6] !== s) return; if (x[5] !== 'EGP' && !SHOWFX) { memo[s].hid++; return; } memo[s][x[5] === 'EGP' ? 'e' : 'f'].push([x[8], L.hotels[x[0]][0], s === 3 ? x[7] || '' : x[3], x[4], 1, L.g[x[1]], x[5]]); });
       }
       return memo[s];
     }
@@ -4045,7 +4057,7 @@ var TDASH = (function () {
     function range() {
       if (a === b) return long(a);
       if (a === '' && b === '9') return t('k3s');
-      if (a === '') return stat !== 2 ? t('upTo', long(b)) : b === today() ? t('upTo', t('today') + ' ' + dmy(b)) : b === oldEnd() || b === addD(today(), -1) ? t('oldB', dmy(addD(b, 1))) : t('upTo', long(b));
+      if (a === '') return stat !== 2 ? t('upTo', long(b)) : b === today() ? t('upTo', t('today') + ' ' + dmy(b)) : b === addD(today(), -1) ? t('k2') : t('upTo', long(b));
       if (b === '9') return t('since', long(a));
       return a === mon + '-01' && b === monEnd(mon) ? monName(mon) : long(a) + ' – ' + long(b);
     }
@@ -4060,6 +4072,7 @@ var TDASH = (function () {
     function pick(x, y, same) {
       a = x < y ? x : y; b = x < y ? y : x;
       var m = same || stat < 2 ? mon : stat === 2 && a > today() ? a.slice(0, 7) : monNow();
+      if (m !== mon && !ui.tl) mon = m;
       if (m !== mon) { mon = m; var n = timeline(), o = ui.tl; ui.tl = n; o.replaceWith(n); n.start(); }
       paint();
     }
@@ -4072,12 +4085,13 @@ var TDASH = (function () {
     /** everything that depends on the selected days; the controls themselves stay, so typing a date or dragging is not interrupted */
     function paint() {
       function inSel(x) { return x[2] >= a && x[2] <= b; }
-      var per = {}, tot = sum(function (x) { return mine(x) && inSel(x); }), ac = document.activeElement, had = ac && (ui.hot.contains(ac) || ui.cards.contains(ac)) ? ac.getAttribute('data-h') : '', inC = had && ui.cards.contains(ac), fx = {}, mEnd = monEnd(monNow());
-      ui.head.textContent = [range(), short(tot[0]), full(tot[1] + F.filter(function (x) { return mine(x) && inSel(x); }).length) + t('n')].map(function (x) { return '⁨' + x + '⁩'; }).join(' · '); ui.head.title = full(tot[0]);
-      ui.name.textContent = range(); ui.clr.disabled = a === '' && b === '9';
+      var per = {}, tot = sum(function (x) { return mine(x) && inSel(x); }), ac = document.activeElement, had = ac && (ui.hot.contains(ac) || ui.cards.contains(ac)) ? ac.getAttribute('data-h') : '', inC = had && ui.cards.contains(ac), fx = {}, wk7 = addD(today(), 7);
+      ui.head.textContent = [range(), big(tot[0]), full(tot[1] + F.filter(function (x) { return mine(x) && inSel(x); }).length) + t('n')].map(function (x) { return '⁨' + x + '⁩'; }).join(' · '); ui.head.title = full(tot[0]);
+      if (ui.name) ui.name.textContent = range();
+      if (ui.tl) ui.clr.disabled = a === '' && b === '9'; else ui.clr.style.display = a === '' && b === '9' ? 'none' : '';
       ui.sel.forEach(function (q) { var on = q[1] === a && q[2] === b; q[0].classList.toggle('on', on); q[0].setAttribute('aria-pressed', String(on)); });
       F.forEach(function (x) { if (inBank(x) && (sup === null || x[5] === sup) && inSel(x)) (fx[x[1]] = fx[x[1]] || []).push(x); });
-      D.forEach(function (x) { if (inBank(x) && (sup === null || x[5] === sup) && inSel(x)) { var g = per[x[1]] || (per[x[1]] = [0, 0, 0, 0, 0]); g[0] += x[3]; g[1] += x[4]; g[x[2] <= today() ? 2 : x[2] <= mEnd ? 3 : 4] += x[3]; } });
+      D.forEach(function (x) { if (inBank(x) && (sup === null || x[5] === sup) && inSel(x)) { var g = per[x[1]] || (per[x[1]] = [0, 0, 0, 0, 0]); g[0] += x[3]; g[1] += x[4]; g[x[2] < today() ? 2 : x[2] <= wk7 ? 3 : 4] += x[3]; } });
       var hs = Object.keys(per), hasB = balOf('') !== null, max = Math.max.apply(null, hs.map(function (h) { return Math.max(per[h][0], balOf(h) || 0); }).concat(1));
       ui.hot.textContent = ''; ui.cards.textContent = '';
       S3.all(Object.keys(per).concat(Object.keys(fx), hot || [])).forEach(function (h) {             // his order, only the hotels that have cheques in the selection (his decision 27-12-2026)
@@ -4103,7 +4117,7 @@ var TDASH = (function () {
         ui.cards.insertBefore(ca, ui.cards.firstChild); if (had === 'ALL') ca.focus({ preventScroll: true });
       }
       if (ui.sup) suppliers();
-      ui.tl.paint();
+      if (ui.tl) ui.tl.paint();
     }
 
     /** one month, Excel timeline look: old balance + the days. Click = one, drag or Shift + click = several, the two handles stretch the selection */
@@ -4185,12 +4199,14 @@ var TDASH = (function () {
       if (!top.length) ui.sup.appendChild(el('p', '', t('none')));
     }
 
-    /** next 5 weeks, Sunday - Thursday: [day, [amount, cheques], already passed] */
+    /** the hotel with the highest dues of a day: [amount, hotel] */
+    function topH(o) { return Object.keys(o || {}).reduce(function (m, h) { return o[h] > m[0] ? [o[h], h] : m; }, [0, '']); }
+    /** next 5 weeks, Sunday - Thursday: [day, [amount, cheques], already passed, [highest hotel amount, hotel]] */
     function weeks() {
-      var fd = {}, wk0 = addD(d.today, -new Date(d.today + 'T00:00:00Z').getUTCDay()), next = bankDay(addD(d.today, 1)), cells = [], i, k;
+      var fd = {}, fh = {}, wk0 = addD(d.today, -new Date(d.today + 'T00:00:00Z').getUTCDay()), next = bankDay(addD(d.today, 1)), cells = [], i, k;
       if (next >= addD(wk0, 7)) wk0 = addD(wk0, 7);
-      d.dueD.forEach(function (x) { if (x[2] && mine(x)) { k = bankDay(x[2]); var g = fd[k] || (fd[k] = [0, 0]); g[0] += x[3]; g[1] += x[4]; } });
-      for (i = 0; i < 35; i++) { k = addD(wk0, i); if (i % 7 < 5) cells.push([k, fd[k] || [0, 0], k < next]); }
+      d.dueD.forEach(function (x) { if (x[2] && mine(x)) { k = bankDay(x[2]); var g = fd[k] || (fd[k] = [0, 0]); g[0] += x[3]; g[1] += x[4]; var q = fh[k] || (fh[k] = {}); q[x[1]] = (q[x[1]] || 0) + x[3]; } });
+      for (i = 0; i < 35; i++) { k = addD(wk0, i); if (i % 7 < 5) cells.push([k, fd[k] || [0, 0], k < next, topH(fh[k])]); }
       return cells;
     }
     function dayBtn(c, cls) { var s = calDay(c[0]), x = picker(el('button', cls), s[0], s[1]); x.title = long(c[0]) + ': ' + c[1][1] + t('n') + ' · ' + full(c[1][0]); return x; }
@@ -4200,28 +4216,23 @@ var TDASH = (function () {
       t('wd').split(',').forEach(function (n) { w.appendChild(el('b', '', n)); });
       cells.forEach(function (c) {
         if (c[2]) { w.appendChild(el('span', 'past')); return; }
-        var p = c[1][0] / mf, x = dayBtn(c, p > .6 ? 'dkc' : '');
-        if (c[1][0]) x.style.background = 'color-mix(in srgb, var(--c4) ' + Math.round(8 + p * 87) + '%, var(--sf))';
+        var p = c[1][0] / mf, x = dayBtn(c, p > .45 ? 'dkc' : '');
+        if (c[1][0]) x.style.background = 'color-mix(in srgb, var(--c4) ' + Math.round(p > .45 ? 60 + p * 38 : 8 + p * 55) + '%, var(--sf))';
         x.appendChild(el('span', '', dmy(c[0]))); x.appendChild(el('small', '', c[1][0] ? short(c[1][0]) : t('free'))); w.appendChild(x);
       });
       c1.appendChild(w); return c1;
     }
 
-    /** the daily limit: a typed amount (kept in this browser, per hotel and bank), or the average of the days that have dues */
-    function limKey() { return 'sxDueLimit:' + (hot || 'ALL') + ':' + bank; }
-    function limSaved() { try { var n = Number(localStorage.getItem(limKey())); return n > 0 && n <= 1e10 ? n : 0; } catch (e) { console.warn('[TDASH] daily limit not read: ' + e.message); return 0; } }
+    /** the daily limit of one hotel: LIM, or a typed amount (kept in this browser, per hotel; typed under 'all hotels' = for every hotel). New key: the old one was a limit for all hotels together */
+    function limKey() { return 'sxHotelLimit:' + (hot || 'ALL'); }
+    function limSaved() { try { var n = Number(localStorage.getItem(limKey()) || localStorage.getItem('sxHotelLimit:ALL')); return n > 0 && n <= 1e10 ? n : 0; } catch (e) { console.warn('[TDASH] daily limit not read: ' + e.message); return 0; } }
     function limSave(n) { try { if (n) localStorage.setItem(limKey(), String(n)); else localStorage.removeItem(limKey()); } catch (e) { console.warn('[TDASH] daily limit not saved: ' + e.message); } }
-    function limAuto(open) {
-      var v = open.filter(function (c) { return c[1][0] > 0; }), m = v.reduce(function (x, c) { return x + c[1][0]; }, 0) / (v.length || 1), st = m >= 1e6 ? 1e5 : 1e4;
-      return Math.ceil(m / st) * st;
-    }
-
     /** separate chart: the nearest working days that are at least half empty */
     function suggested(cells) {
       var c = card('', ''), hd = el('div', 'cd-hd'), tt = el('div'), l = el('label', 'cd-lm', t('lim')), i = el('input');
-      var open = cells.filter(function (x) { return !x[2] && HOLS.indexOf(x[0].slice(5)) < 0; }), lim = limSaved() || limAuto(open);
+      var open = cells.filter(function (x) { return !x[2] && HOLS.indexOf(x[0].slice(5)) < 0; }), lim = limSaved() || LIM;
       c.className += ' g'; c.textContent = '';
-      tt.appendChild(el('h3', '', t('gH') + (hot ? ' · ' + name(hot) : ''))); tt.appendChild(el('p', '', t('gS'))); hd.appendChild(tt);
+      tt.appendChild(el('h3', '', t('gH') + (hot ? ' · ' + name(hot) : ''))); tt.appendChild(el('p', '', t(hot ? 'gS' : 'gA'))); hd.appendChild(tt);
       i.type = 'text'; i.inputMode = 'numeric'; i.maxLength = 15; i.autocomplete = 'off'; i.value = lim ? full(lim) : ''; l.title = i.title = t('limT');
       i.onchange = function () {
         var v = i.value.replace(/[,\s]/g, ''), n = Number(v);
@@ -4229,14 +4240,14 @@ var TDASH = (function () {
         limSave(v ? n : 0); draw();
       };
       l.appendChild(i); hd.appendChild(l); c.appendChild(hd);
-      var days = open.filter(function (x) { return x[1][0] < lim / 2; }).slice(0, SUG);
-      if (!days.length) { c.appendChild(el('p', '', t(lim ? 'gN' : 'g0'))); return c; }
+      var days = open.filter(function (x) { return x[3][0] < lim / 2; }).slice(0, SUG);
+      if (!days.length) { c.appendChild(el('p', '', t('gN'))); return c; }
       var w = el('div', 'cd-gb'), k = el('div', 'cd-l');
       days.forEach(function (x) {
-        var b1 = dayBtn(x, ''), u = el('u'), f = el('i'), room = lim - x[1][0];
+        var b1 = dayBtn(x, ''), u = el('u'), f = el('i'), room = lim - x[3][0];
         b1.title += ' · ' + t('gR') + ': ' + full(room);
-        f.style.setProperty('--p', x[1][0] / lim * 100 + '%'); u.appendChild(f);
-        b1.appendChild(el('span', '', '+' + short(room))); b1.appendChild(u); b1.appendChild(el('span', '', dmy(x[0]))); b1.appendChild(el('small', '', x[1][1] ? full(x[1][1]) + t('n') : t('free'))); w.appendChild(b1);
+        f.style.setProperty('--p', x[3][0] / lim * 100 + '%'); u.appendChild(f); if (!hot && x[3][1]) b1.title += ' (' + t('tight', name(x[3][1])) + ')';
+        b1.appendChild(el('span', '', '+' + short(room))); b1.appendChild(u); b1.appendChild(el('span', '', dmy(x[0]))); b1.appendChild(el('small', '', !x[1][1] ? t('free') : hot ? full(x[1][1]) + t('n') : name(x[3][1]))); w.appendChild(b1);
       });
       c.appendChild(w);
       [['', 'gD'], ['r', 'gR']].forEach(function (x) { var y = el('span'); y.appendChild(el('i', x[0])); y.appendChild(document.createTextNode(t(x[1]))); k.appendChild(y); }); c.appendChild(k);
@@ -4252,14 +4263,25 @@ var TDASH = (function () {
       ui = { kpi: el('div', 'cd-k'), cards: el('div', 'cd-hc'), hot: el('div', 'cd-r'), head: el('bdi'), sel: [], sup: null };
       bk.setAttribute('role', 'group'); bk.setAttribute('aria-label', t('bank'));
       [['CIB', 'CIB'], ['AAIB', 'AAIB'], ['ALL', t('both')]].forEach(function (x) { bk.appendChild(btn(x[1], bank === x[0], function () { bank = x[0]; draw(); })); });
-      top.appendChild(bk); top.appendChild(ui.kpi); box.appendChild(top);
-      S.forEach(function (q, i) {
-        var z = btn('', i === stat, function () { if (stat === i) return; stat = i; sup = null; def(); draw(); }), v = [0, 0], o = [];
-        function ok(x) { return inBank(x) && (!hot || x[1] === hot) && (i !== 3 || x[2] >= monNow()); }
-        if (q) { q.e.forEach(function (x) { if (ok(x)) { v[0] += x[3]; v[1] += x[4]; } }); o = q.f.filter(ok); }
-        z.title = t('st' + i) + (q ? ': ' + full(v[0]) : ''); z.setAttribute('data-s', i);
-        z.appendChild(el('strong', '', t('st' + i))); z.appendChild(el('b', '', q ? short(v[0]) : '…')); z.appendChild(el('small', '', (i === 3 ? t('thisM') + ' · ' : '') + (q ? full(v[1] + o.length) + t('n') + (o.length ? ' · ' + fxText(o) : '') : ''))); sc.appendChild(z);
-      });
+      var fs = d ? ['CIB', 'AAIB'].filter(function (x) { return d.asof[x]; }) : [];
+      top.appendChild(bk); top.appendChild(el('div', 'cd-asof', d ? [fs.length ? t('asof') + fs.map(function (x) { return x + ' ' + dmy(d.asof[x]); }).join(' · ') : '', t('upd') + d.at].filter(Boolean).join(' · ') : '')); box.appendChild(top);
+      function okS(i) { return function (x) { return inBank(x) && (!hot || x[1] === hot) && (i !== 3 || x[2] >= monNow()); }; }
+      /** one of the six cards. i = status; y (only for the two due cards) = the last due date */
+      function six(i, key, sub, y) {
+        var q = S[i], v = [0, 0], ok = okS(i), o = q ? q.f.filter(ok) : [], due = y !== undefined;
+        if (q) q.e.forEach(function (x) { if (ok(x) && (!due || x[2] <= y)) { v[0] += x[3]; v[1] += x[4]; } });
+        var z = btn('', false, function () {
+          var y1 = due ? y : '9', again = stat === i && a === '' && b === y1;
+          if (stat !== i) { stat = i; sup = null; def(); } else if (i !== 2) { def(); }
+          if (i === 2) { a = ''; b = again ? '9' : y1; }
+          draw();
+        });
+        z.title = t(key) + (due ? ' (' + t(key + 's', dmy(today())) + ')' : '') + (q ? ': ' + full(v[0]) + ' ' + t('cur') : ''); z.setAttribute('data-s', due ? key : i); if (key === 'k2') z.classList.add('late');
+        z.appendChild(el('strong', '', t(key) + (i === 3 ? ' ' + t('thisM') : ''))); z.appendChild(el('b', '', q ? big(v[0]) : '…')); z.appendChild(el('small', '', (sub ? sub + ' · ' : '') + (q ? full(v[1] + o.length) + t('n') + (o.length ? ' · ' + fxText(o) : '') : ''))); sc.appendChild(z);
+        if (i === 2 && stat === 2) ui.sel.push([z, '', due ? y : '9']); else if (i === stat) { z.classList.add('on'); z.setAttribute('aria-pressed', 'true'); }
+      }
+      six(2, 'k2', '', addD(today(), -1)); six(2, 'k1', '', today()); six(2, 'st2', '');
+      six(1, 'st1', ''); six(0, 'st0', ''); six(3, 'st3', '');
       box.appendChild(sc);
       if (!cur) {
         var bad2 = stat === 2 && state !== 'load', m = el('div', 'cd-m', !bad2 ? t('loading') : state === 'fail' ? t('fail') : state);
@@ -4269,30 +4291,32 @@ var TDASH = (function () {
       var files = d ? ['CIB', 'AAIB'].filter(function (x) { return d.asof[x]; }) : [];
       if (stat === 2 && !files.length) { box.appendChild(el('div', 'cd-m', t('noDue'))); return; }
       D = cur.e; F = cur.f;
-      var yest = addD(today(), -1), mf = F.filter(mine), T1 = function (k, s1, x, y, all) { ui.kpi.appendChild(tile(k, s1, sum(function (z) { return mine(z) && z[2] >= x && z[2] <= y; }), x, y, all && mf.length ? fxText(mf) : '')); };
+      var mf = F.filter(mine), T1 = function (k, s1, x, y, all) { ui.kpi.appendChild(tile(k, s1, sum(function (z) { return mine(z) && z[2] >= x && z[2] <= y; }), x, y, all && mf.length ? fxText(mf) : '')); };
       var tb = stat === 2 ? balOf(hot || '') : null;
       if (tb !== null) {
         var dm = dueMonth(hot || ''), e = monEnd(monNow()), ba = d.bal.at || {}, bs = ['CIB', 'AAIB'].filter(function (x) { return (bank === 'ALL' || x === bank) && ba[x]; }).map(function (x) { return x + ' ' + dmy(ba[x]); }).join(' · ');
         var box1 = function (k, sub, v) { var c = el('div', 'cd-t'); c.title = full(v); c.appendChild(el('strong', '', k + (hot ? ' · ' + name(hot) : ''))); c.appendChild(el('small', '', sub)); c.appendChild(el('b', '', short(v))); ui.kpi.appendChild(c); return c; };
         box1(t('bal'), bs, tb); box1(t('dueM', dmy(e)), full(dm[1]) + t('n'), dm[0]); box1(t('left'), '', tb - dm[0]).classList.toggle('low', tb - dm[0] < LOW);
-      } else if (stat === 2) { T1('k1', t('k1s', dmy(today())), '', today()); T1('k2', t('k2s', dmy(today())), '', yest); T1('k3', t('k3s'), '', '9'); }
-      else if (stat === 3) { T1('b1', '', monNow() + '-01', today()); T1('b2', '', addD(today(), -6), today()); T1('b3', '', '', '9', true); }
-      else { T1('a1', '', '', '9', true); T1('a2', '', '', monAdd(monNow(), -1)); T1('a3', '', monNow(), monNow()); }
+      } else if (stat === 3) { T1('b2', '', addD(today(), -6), today()); T1('b3', '', '', '9', true); }
+      else if (stat < 2) { T1('a2', '', '', monAdd(monNow(), -1)); T1('a3', '', monNow(), monNow()); }
 
       // 3) hotels that have cheques, 4) charts
+      if (ui.kpi.firstChild) box.appendChild(ui.kpi);
       box.appendChild(ui.cards);
-      var g = el('div', 'cd-g' + (stat === 2 ? '' : ' two')), c = el('section', 'cd-c'), hd = el('div', 'cd-hd'), tt = el('div'), q = el('div', 'cd-q'), L = TCHQ.data(); box.appendChild(g);
+      var g = el('div', 'cd-g' + (stat === 2 ? ' v9' : ' two')), c = el('section', 'cd-c'), hd = el('div', 'cd-hd'), tt = el('div'), q = el('div', 'cd-q'), L = TCHQ.data(); box.appendChild(g);
       var h1 = el('h3', '', t(stat === 2 ? 'due' : 'byH') + (hot ? ' · ' + name(hot) : '') + ' · '), sub, nl = 0, nb = 0; h1.appendChild(ui.head); tt.appendChild(h1);
       if (L) L.rows.forEach(function (x) { if (x[6] !== stat) return; if ((bank === 'ALL' || x[8] === bank) && (!hot || L.hotels[x[0]][0] === hot)) nl++; if (!x[8]) nb++; });
       sub = stat !== 2 ? t('src') + (nb && bank !== 'ALL' ? ' · ' + t('noBk', nb) : '') : t('dueS', files.every(function (x) { return d.asof[x] === d.asof[files[0]]; }) ? dmy(d.asof[files[0]]) : files.map(function (x) { return x + ' ' + dmy(d.asof[x]); }).join(' · '));
       tt.appendChild(el('p', '', sub)); hd.appendChild(tt);
       if (stat === 2) { var lg = el('div', 'cd-lg'); (tb !== null ? [['eb', 'bal']] : []).concat([['e0', 'g1'], ['e1', 'g2'], ['e2', 'g3']]).forEach(function (x) { var y = el('div'); y.appendChild(el('em', x[0])); y.appendChild(el('span', '', t(x[1]))); lg.appendChild(y); }); tt.appendChild(lg); }
       if (nl) { var lb = btn(t(stat === 2 ? 'listS' : 'list', full(nl)), false, function () { TCHQ.show(hot || '', stat, bank); }); lb.removeAttribute('aria-pressed'); lb.className = 'ls'; q.appendChild(lb); }
+      if (stat === 2) { ui.clr = btn(t('clrB'), false, function () { pick('', '9'); }); ui.clr.className = 'ls'; ui.clr.removeAttribute('aria-pressed'); q.insertBefore(ui.clr, q.firstChild); }
       hd.appendChild(q); c.appendChild(hd); c.appendChild(ui.hot); g.appendChild(c);
       if (stat === 2) { var s = el('div', 'cd-s'), wk = weeks(); s.appendChild(calendar(wk)); s.appendChild(suggested(wk)); g.appendChild(s); }
       else { var c2 = card(t('sup') + (hot ? ' · ' + name(hot) : ''), t('supS')); ui.sup = el('div', 'cd-sp'); c2.appendChild(ui.sup); g.appendChild(c2); }
 
-      // 5) timeline
+      // 5) timeline (not for the handed over cheques: the calendar picks the day there)
+      if (stat !== 2) {
       var tl = el('section', 'cd-c cd-tb'), h2 = el('div', 'cd-hd'), t2 = el('div'), q2 = el('div', 'cd-q');
       t2.appendChild(el('h3', '', t(stat === 2 ? 'tl' : stat === 3 ? 'tlC' : 'tlM') + (hot ? ' · ' + name(hot) : ''))); h2.appendChild(t2); ui.name = el('b'); h2.appendChild(ui.name);
       if (stat === 2) [['q7', addD(today(), 1), addD(today(), 7)], ['q30', addD(today(), 1), addD(today(), 30)]].forEach(function (x) { q2.appendChild(picker(btn(t(x[0]), false), x[1], x[2])); });
@@ -4305,9 +4329,11 @@ var TDASH = (function () {
       ui.clr = btn('', false, function () { pick('', '9'); }); ui.clr.className = 'cd-x'; ui.clr.removeAttribute('aria-pressed'); ui.clr.title = t('clr'); ui.clr.setAttribute('aria-label', t('clr'));
       ui.clr.innerHTML = '<svg viewBox="0 0 16 16"><path d="M1.5 2h11L8.500 7.500V12l-3 2V7.500z"/><path d="M10 10l4.500 4.500M14.500 10L10 14.500"/></svg>'; q2.appendChild(ui.clr);   // fixed icon
       h2.appendChild(q2); tl.appendChild(h2); ui.tl = timeline(); tl.appendChild(ui.tl); box.appendChild(tl);
+      }
       var up = d ? d.at : L ? L.at : '', bd = stat === 2 ? d.bad : L ? L.bad : 0;
-      box.appendChild(el('div', 'cd-f', [t('egp'), t('upd') + up, files.length ? t('asof') + files.map(function (x) { return x + ' ' + dmy(d.asof[x]); }).join(' · ') : '', bd ? t('bad', bd) : ''].filter(Boolean).join(' · ')));
-      ui.tl.start(); paint();
+      box.appendChild(el('div', 'cd-f', [t('egp'), stat === 2 ? '' : t('upd') + up, cur.hid ? t('hid', full(cur.hid)) : '', bd ? t('bad', bd) : ''].filter(Boolean).join(' · ')));
+      if (ui.tl) ui.tl.start();
+      paint();
       [].some.call(box.querySelectorAll('button,select'), function (x) { if (focusHotel ? x.getAttribute('data-h') === focusHotel : keep && x.title === keep) { x.focus({ preventScroll: true }); return true; } return false; });
     }
 
